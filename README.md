@@ -2,7 +2,7 @@
 
 Kleine Progressive Web App für ein 3-Tage-Hypertrophie-Programm. Dark Mode
 in Coolors-Tönen (`#22223B` bis `#F2E9E4`), animierte SVG-Übungs-Icons,
-Rest-Timer mit Sound und Vibration, Verlauf und Gewichte lokal im Browser
+Rest-Timer mit Ton und Vibration (immer an), Verlauf und Gewichte lokal im Browser
 (`localStorage`). Funktioniert offline.
 
 ## Auf GitHub Pages hosten

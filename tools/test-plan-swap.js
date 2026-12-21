@@ -13,7 +13,7 @@ const URL = "http://127.0.0.1:8765/index.html";
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "networkidle" });
 
-  // Feature 5: there should be 4 plans total (today-card A + B/C/M list).
+  // Feature 5: there should be 4 plans total (today-card Impro + A/B/M list).
   const cards = await page.locator("[data-day]").count();
   console.log("day cards:", cards, "(want 4)");
   const mCard = page.locator('[data-day="M"]');

@@ -172,7 +172,10 @@
   // ─── Settings ────────────────────────────────────────
   function loadSettings() {
     const defaults = { sound: true, vibration: true, defaultRest: 90, name: "" };
-    return { ...defaults, ...loadJSON("settings", {}) };
+    // Ton, Vibration und Standard-Pause sind keine Einstellungen mehr: Ton und
+    // Vibration immer an, Pausen kommen aus den Plänen (90 s nur als Rückfall).
+    // Früher gespeicherte Werte werden deshalb hier überschrieben.
+    return { ...defaults, ...loadJSON("settings", {}), sound: true, vibration: true, defaultRest: 90 };
   }
   function saveSettings() { saveJSON("settings", state.settings); }
 
@@ -402,23 +405,31 @@
     }
 
     const keys = Object.keys(PLAN);
-    const todayKey = keys[0];
+    // Schnellstart = Impro (nach Muskelgruppen); alle übrigen Pläne darunter.
+    // Plan-Icons bleiben an ihrer Position in PLAN (A Hantel, B Dehnen, I Shuffle …).
+    const todayKey = keys.find(k => PLAN[k].impro) || keys[0];
     const today = PLAN[todayKey];
+    const iconFor = (k) => mascotFor(keys.indexOf(k));
+    // Eine kurze Zeile: wann zuletzt — bzw. bei Impro ohne Verlauf ein Hinweis.
+    const lastDone = formatLastDone(todayKey);
+    const todayMeta = today.impro
+      ? (getLastSessionForDay(todayKey) ? lastDone : "Übungen frei wählen")
+      : `${today.exercises.length} Übungen · ${lastDone}`;
 
-    // „Heute dran"-Karte
+    // Schnellstart-Karte
     const todayHost = $("#home-today");
     todayHost.innerHTML = `
       <p class="section-label">Schnellstart</p>
       <button class="today-card" data-day="${todayKey}">
         <span class="today-top">
-          <span class="today-mascot">${mascotFor(0)}</span>
+          <span class="today-mascot">${iconFor(todayKey)}</span>
           <span class="today-main">
             <span class="today-name">${escapeHtml(today.title)}</span>
             <span class="today-muscles">${escapeHtml(dotted(today.subtitle))}</span>
           </span>
         </span>
         <span class="today-foot">
-          <span class="today-meta">${today.exercises.length} Übungen · ${escapeHtml(formatLastDone(todayKey))}</span>
+          <span class="today-meta">${escapeHtml(todayMeta)}</span>
           <span class="today-go">${ICONS.play} Start</span>
         </span>
       </button>`;
@@ -435,9 +446,9 @@
     plansHost.innerHTML = `
       <p class="section-label rest-label-sec">Weitere Pläne</p>
       <div class="day-list">
-        ${keys.slice(1).map((k, i) => `
+        ${keys.filter(k => k !== todayKey).map(k => `
           <button class="day-card" data-day="${k}">
-            <span class="day-badge">${mascotFor(i + 1)}</span>
+            <span class="day-badge">${iconFor(k)}</span>
             <span class="day-main">
               <span class="day-name">${escapeHtml(PLAN[k].title)}</span>
               <span class="day-muscles">${escapeHtml(dotted(PLAN[k].subtitle))}</span>
@@ -2819,9 +2830,6 @@
   // ─── Settings-Ansicht ────────────────────────────────
   function renderSettings() {
     $("#setting-name").value = state.settings.name || "";
-    $("#setting-sound").checked = state.settings.sound;
-    $("#setting-vibration").checked = state.settings.vibration;
-    $("#setting-rest").value = state.settings.defaultRest;
     $("#storage-status").textContent = storageAvailable
       ? ""
       : "Hinweis: Browser-Speicher ist nicht verfügbar. Verlauf bleibt nur für diese Sitzung erhalten.";
@@ -2972,19 +2980,6 @@
       state.settings.name = e.target.value.trim().slice(0, 30);
       saveSettings();
     });
-    $("#setting-sound").addEventListener("change", (e) => {
-      state.settings.sound = e.target.checked;
-      saveSettings();
-    });
-    $("#setting-vibration").addEventListener("change", (e) => {
-      state.settings.vibration = e.target.checked;
-      saveSettings();
-    });
-    $("#setting-rest").addEventListener("change", (e) => {
-      state.settings.defaultRest = parseInt(e.target.value) || 90;
-      saveSettings();
-    });
-
     $("#reset-data").addEventListener("click", async () => {
       const ok = await confirmSheet({
         title: "Alle Daten löschen?",

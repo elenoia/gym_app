@@ -92,14 +92,14 @@ const waitVisible = (page, selector) =>
   // Reload and verify persistence
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector('[data-day="A"]');
-  const todayText = await page.locator('[data-day="A"] .today-meta').textContent();
+  const todayText = await page.locator('[data-day="A"] .day-last').textContent();
   console.log("Tag A last-done after reload:", todayText);
 
   // Settings → input font size & defaults
   await page.click("#open-settings");
   await page.waitForSelector("#view-settings.active");
-  const restFontSize = await page.locator("#setting-rest").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  console.log("#setting-rest font-size:", restFontSize);
+  const nameFontSize = await page.locator("#setting-name").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  console.log("#setting-name font-size:", nameFontSize, "(want >= 16)");
 
   // Verify export button exists
   const hasExport = await page.locator("#export-data").count();

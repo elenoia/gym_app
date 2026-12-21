@@ -55,7 +55,7 @@ const daysAgo = (n, h = 18) => { const d = new Date(); d.setDate(d.getDate() - n
     assert((await page.textContent("#greeting")).includes(", Lisa!"), "Name aus Einstellungen in Begrüßung");
 
     console.log("2. Warm-up: nichts vorausgewählt");
-    await page.click(".today-card");
+    await page.click('[data-day="A"]');
     await page.waitForSelector("#view-workout.active");
     assert(await page.$$eval(".wu-cardio button.on", els => els.length) === 0, "kein Cardio vorausgewählt");
     assert(await page.$$eval(".wu-cardio button", els => els.map(e => e.textContent.trim()).join("|")) === "Crossover|Laufband|Rudern", "Cardio-Optionen Crossover/Laufband/Rudern");
@@ -108,7 +108,7 @@ const daysAgo = (n, h = 18) => { const d = new Date(); d.setDate(d.getDate() - n
 
     console.log("6. Neue Einheit: wieder nichts vorausgewählt, eigene Übung verfügbar");
     await page.click("#back-from-calendar");
-    await page.click(".today-card");
+    await page.click('[data-day="A"]');
     await page.waitForSelector("#view-workout.active");
     assert(await page.$$eval(".warmup-item.done", els => els.length) === 0, "nichts abgehakt");
     assert(await page.$$eval(".wu-cardio button.on", els => els.length) === 0, "kein Cardio");

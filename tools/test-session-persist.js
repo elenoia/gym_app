@@ -47,7 +47,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); cons
     await page.goto(URL, { waitUntil: "networkidle" });
 
     // Training starten (Schnellstart-Karte) und ersten Satz abhaken.
-    await page.click(".today-card");
+    await page.click('[data-day="A"]');
     await page.waitForSelector("#view-workout.active");
     // Wisch-Layout: Karten sind immer offen (kein Aufklappen). Playwright
     // scrollt den aktiven Satz beim Klick automatisch in den Viewport.
@@ -115,7 +115,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); cons
 
     // Neue Einheit desselben Workouts → MUSS wieder leer sein (Kern der
     // „nur für heute"-Regel): kein Zusatz, nichts übersprungen.
-    await page.click(".today-card");
+    await page.click('[data-day="A"]');
     await page.waitForSelector("#view-workout.active");
     const exCountNew = await page.$$eval('.ex-card', els => els.length);
     assert(exCountNew === exCountBefore, `neue Einheit ohne den Zusatz von vorhin (${exCountNew} == ${exCountBefore})`);

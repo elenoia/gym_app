@@ -88,7 +88,7 @@ const v1Session = (date, extra = {}) => ({
     const twoAgo = daysAgo(2, 18);
     await page.evaluate(() => {
       // Training starten, 1 Satz abhaken, dann Zeitstempel künstlich zurückdatieren.
-      document.querySelector(".today-card").click();
+      document.querySelector('[data-day="A"]').click();
     });
     await page.waitForSelector("#view-workout.active");
     await page.click(".set.active .set-go");
@@ -119,7 +119,7 @@ const v1Session = (date, extra = {}) => ({
 
     // ── 3. Kopf-Button „Beenden" + Datum ändern ───────────
     console.log("3. Beenden über Kopf-Button");
-    await page.click(".today-card");
+    await page.click('[data-day="A"]');
     await page.waitForSelector("#view-workout.active");
     assert(await page.isVisible("#wk-finish"), "Beenden-Button im Kopf sichtbar");
     await page.click(".set.active .set-go");
@@ -147,7 +147,7 @@ const v1Session = (date, extra = {}) => ({
 
     // ── 4. Zurück = pausieren; Start fragt nach ───────────
     console.log("4. Pausieren");
-    await page.click(".today-card");
+    await page.click('[data-day="A"]');
     await page.waitForSelector("#view-workout.active");
     await page.click(".set.active .set-go");
     await page.click("#timer-skip").catch(() => {});
