@@ -1296,6 +1296,49 @@ const EXERCISES = {
       </g>
     </svg>`
   },
+  // ───── Kniebeuge im Rack / an der Squat-Maschine ─────
+  squat_rack: {
+    name: "Kniebeuge (Rack / Squat-Maschine)",
+    target: "Quads, Gesäß",
+    notes: "Stange auf dem oberen Rücken, nicht im Nacken. Füße schulterbreit, Knie folgen den Zehen. Hüfte nach hinten-unten, Brust oben, Rücken lang. Aus den Fersen hochdrücken. Sicherungen im Rack auf passende Höhe stellen.",
+    svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Rack -->
+        <line x1="22" y1="10" x2="22" y2="92" stroke="#8B8298" stroke-width="1.6"/>
+        <line x1="78" y1="10" x2="78" y2="92" stroke="#8B8298" stroke-width="1.6"/>
+        <line x1="14" y1="92" x2="86" y2="92" stroke="#8B8298" stroke-width="1.2"/>
+        <!-- Beine: Knie beugen nach vorn, Füße fest -->
+        <line x1="50" y1="56" x2="58" y2="73" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="50;40;40;50" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="y1" values="56;68;68;56" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="58;62;62;58" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="y2" values="73;74;74;73" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+        </line>
+        <line x1="58" y1="73" x2="52" y2="91" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="58;62;62;58" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="y1" values="73;74;74;73" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+        </line>
+        <!-- Oberkörper + Stange sinken ab, Oberkörper neigt leicht nach vorn -->
+        <line x1="50" y1="56" x2="50" y2="30" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="50;40;40;50" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="y1" values="56;68;68;56" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="50;48;48;50" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="y2" values="30;44;44;30" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+        </line>
+        <circle cx="51" cy="23" r="5" fill="#D89D8E">
+          <animate attributeName="cx" values="51;50;50;51" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="cy" values="23;37;37;23" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+        </circle>
+        <!-- Langhantel auf dem oberen Rücken -->
+        <g>
+          <animateTransform attributeName="transform" type="translate" values="0 0;-1 14;-1 14;0 0" keyTimes="0;.45;.55;1" dur="2.6s" repeatCount="indefinite"/>
+          <line x1="26" y1="32" x2="74" y2="32" stroke="#8B8298" stroke-width="2"/>
+          <rect x="27" y="25" width="5" height="14" rx="1.2" fill="#D89D8E"/>
+          <rect x="68" y="25" width="5" height="14" rx="1.2" fill="#D89D8E"/>
+        </g>
+      </g>
+    </svg>`
+  },
   // ───── Rotary Torso (Rumpfrotation an der Maschine) ─────
   rotary_torso: {
     name: "Rotary Torso",
@@ -1459,7 +1502,7 @@ const EXERCISES = {
  * und setzt Defaults, falls eine Übung hier fehlt.
  */
 const EXERCISE_META = {
-  beinpresse:       { equipment: "Maschine",      unilateral: false, muscles: ["Quadrizeps", "Gesäß"],            alternatives: ["beinstrecker"] },
+  beinpresse:       { equipment: "Maschine",      unilateral: false, muscles: ["Quadrizeps", "Gesäß"],            alternatives: ["beinstrecker", "squat_rack"] },
   bankdruecken:     { equipment: "Freihantel",    unilateral: false, muscles: ["Brust", "Schultern", "Trizeps"], alternatives: ["butterfly", "liegestuetze"] },
   butterfly:        { equipment: "Maschine",      unilateral: false, muscles: ["Brust"],                          alternatives: ["bankdruecken", "liegestuetze", "schraege_chestpress"] },
   latzug_breit:     { equipment: "Kabel",         unilateral: false, muscles: ["Latissimus", "Oberer Rücken"],   alternatives: ["latzug_eng", "kabelrudern", "klimmzug_unterstuetzt"] },
@@ -1515,6 +1558,8 @@ const EXERCISE_META = {
   kettlebell_halo:  { equipment: "Kurzhantel",    unilateral: false, muscles: ["Schultern", "Rumpf"],             alternatives: [], repsPerDirection: true, improRegions: ["schultern"] },
   // Einbeinig mit kleiner Hantelscheibe in der Hand; Gewicht = Scheibe, pro Seite.
   // Impro: Gruppe „Beine & Po". Trainingsübung, bewusst NICHT im Warm-up.
+  // Kniebeuge mit Langhantel im Rack bzw. an der Multipresse. Gewicht = gesamt.
+  squat_rack:       { equipment: "Langhantel",    unilateral: false, muscles: ["Quadrizeps", "Gesäß"],            alternatives: ["beinpresse", "bss_rotation"] },
   // Rumpfrotation an der Maschine. Wdh. pro Richtung (wie Halo). Impro: Gruppe „Rumpf".
   rotary_torso:     { equipment: "Maschine",      unilateral: false, muscles: ["Bauch", "Rumpf"],                 alternatives: ["bauchmaschine", "kettlebell_halo"], repsPerDirection: true },
   // Unterstützte Dips am Turm. INVERTIERT wie der unterstützte Klimmzug: getrackt
