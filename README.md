@@ -1,6 +1,6 @@
 # Gym — Persönlicher Trainingsplan als PWA
 
-Kleine Progressive Web App für Elenas 3-Tage-Hypertrophie-Programm. Dark Mode
+Kleine Progressive Web App für ein 3-Tage-Hypertrophie-Programm. Dark Mode
 in Coolors-Tönen (`#22223B` bis `#F2E9E4`), animierte SVG-Übungs-Icons,
 Rest-Timer mit Sound und Vibration, Verlauf und Gewichte lokal im Browser
 (`localStorage`). Funktioniert offline.
@@ -46,7 +46,8 @@ erscheint automatisch ein Textfeld zum Kopieren bzw. Einfügen.
 
 Versionierte Keys unter `gym.v1.*`:
 
-- `gym.v1.settings` — `{sound, vibration, defaultRest}`
+- `gym.v1.settings` — `{sound, vibration, defaultRest, name}` (`name` optional, nur für die Begrüßung)
+- `gym.v1.customMobility` — eigene Mobility-Übungen `[{id, label}]`
 - `gym.v1.history`  — Array von Sessions, chronologisch, **ohne Obergrenze**.
   Jede Session: `{id, date, startedAt?, finishedAt?, day, warmup, flags, exercises}`.
   `id` ist der stabile Schlüssel (Bearbeiten/Löschen), `date` der Tag, dem das

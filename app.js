@@ -163,7 +163,7 @@
 
   // ─── Settings ────────────────────────────────────────
   function loadSettings() {
-    const defaults = { sound: true, vibration: true, defaultRest: 90 };
+    const defaults = { sound: true, vibration: true, defaultRest: 90, name: "" };
     return { ...defaults, ...loadJSON("settings", {}) };
   }
   function saveSettings() { saveJSON("settings", state.settings); }
@@ -203,12 +203,9 @@
     // Zusammenstellung den Reload übersteht.
     w.exercises = w.exercises.filter(ex => ex && (ex.placeholder || EXERCISES[ex.id]));
     if (!w.exercises.length) return null;
-    if (!Array.isArray(w.warmupDone)) w.warmupDone = WARMUP_ITEMS.map(() => false);
-    // Warm-up-Auswahl defensiv normalisieren (alte aktive Session ohne Feld).
-    if (!w.warmup || typeof w.warmup !== "object") w.warmup = defaultWarmup();
-    if (w.warmup.mode !== "cardio") w.warmup.mode = "mobility";
-    if (!w.warmup.cardio || typeof w.warmup.cardio !== "object") w.warmup.cardio = defaultWarmup().cardio;
-    if (w.warmup.cardio.kind !== "laufband") w.warmup.cardio.kind = "rudern";
+    // Warm-up auf das aktuelle Format bringen (ältere aktive Session).
+    w.warmup = normalizeWarmup(w.warmup, w.warmupDone);
+    delete w.warmupDone;
     // Session-Marker defensiv (alte aktive Session ohne Feld).
     if (!w.flags || typeof w.flags !== "object") w.flags = defaultFlags();
     // Start-/Aktivitäts-Zeitpunkt defensiv (alte aktive Session ohne Felder).
@@ -382,6 +379,15 @@
       const wd = now.toLocaleDateString("de-DE", { weekday: "long" });
       const dm = now.toLocaleDateString("de-DE", { day: "numeric", month: "long" });
       dateEl.textContent = `${wd.charAt(0).toUpperCase()}${wd.slice(1)} · ${dm}`;
+    }
+    // Begrüßung ohne fest eingebauten Namen (die App wird von mehreren Personen
+    // auf ihren eigenen Geräten genutzt). Name optional in den Einstellungen.
+    const greetEl = $("#greeting");
+    if (greetEl) {
+      const h = now.getHours();
+      const hello = h < 11 ? "Guten Morgen" : (h < 18 ? "Hallo" : "Guten Abend");
+      const name = String(state.settings.name || "").trim();
+      greetEl.textContent = name ? `${hello}, ${name}!` : `${hello}!`;
     }
 
     const keys = Object.keys(PLAN);
@@ -603,7 +609,6 @@
       day: dayKey,
       startedAt: now,
       lastActivityAt: now,
-      warmupDone: WARMUP_ITEMS.map(() => false),
       warmup: defaultWarmup(), // frische Auswahl pro Einheit (nicht klebrig)
       flags: defaultFlags(),   // Periode/Energie/krank — frisch pro Einheit
       impro: !!day.impro,
@@ -627,14 +632,44 @@
     showView("workout");
   }
 
-  // ─── Warm-up: Mobility-Checkliste ODER Cardio ────────
-  // Pro Einheit wählbar (entweder/oder). Die Auswahl lebt in
-  // state.workout.warmup und wird über saveActiveSession gespiegelt
-  // (reload-sicher), aber bei jeder neuen Einheit frisch gesetzt — also
-  // kein „klebriger" Default (siehe startWorkout / defaultWarmup).
+  // ─── Warm-up: Cardio und/oder Mobility (beides optional) ─
+  // Nichts ist vorausgewählt. Pro Einheit: höchstens ein Cardio-Gerät
+  // (Crossover/Laufband/Rudern, Distanz + Minuten) und beliebig viele
+  // Mobility-Übungen aus dem Katalog (plan.js) plus eigenen Einträgen.
+  // Laufendes Format (state.workout.warmup):
+  //   { v: 2, cardio: null | {kind, distance, minutes}, mobility: [id, …] }
+  // Ältere Formate ({mode, cardio} + warmupDone[]) rechnet normalizeWarmup um.
   function defaultWarmup() {
-    return { mode: "mobility", cardio: { kind: "rudern", distance: "", minutes: "" } };
+    return { v: 2, cardio: null, mobility: [] };
   }
+  function normalizeWarmup(wu, legacyDone) {
+    if (wu && wu.v === 2) {
+      if (!Array.isArray(wu.mobility)) wu.mobility = [];
+      if (wu.cardio && !cardioKind(wu.cardio.kind)) wu.cardio = null;
+      return wu;
+    }
+    const out = defaultWarmup();
+    if (wu && wu.mode === "cardio" && wu.cardio) {
+      out.cardio = { kind: cardioKind(wu.cardio.kind) ? wu.cardio.kind : "rudern",
+        distance: wu.cardio.distance ?? "", minutes: wu.cardio.minutes ?? "" };
+    }
+    if (Array.isArray(legacyDone)) {
+      legacyDone.forEach((done, i) => { if (done && MOBILITY_ITEMS[i]) out.mobility.push(MOBILITY_ITEMS[i].id); });
+    }
+    return out;
+  }
+  function cardioKind(key) { return CARDIO_KINDS.find(k => k.key === key) || null; }
+  function cardioUnit(kind) { return (cardioKind(kind) || {}).unit || "km"; }
+
+  // Eigene Mobility-Übungen (global gespeichert, für spätere Einheiten).
+  function loadCustomMobility() {
+    const list = loadJSON("customMobility", []);
+    return Array.isArray(list) ? list.filter(x => x && typeof x.id === "string" && typeof x.label === "string") : [];
+  }
+  function saveCustomMobility(list) { saveJSON("customMobility", list); }
+  function allMobility() { return [...MOBILITY_ITEMS, ...loadCustomMobility().map(c => ({ ...c, custom: true }))]; }
+  function mobilityLabel(id) { const m = allMobility().find(x => x.id === id); return m ? m.label : null; }
+
   // Zahl deutsch formatiert (Tausenderpunkt / Dezimalkomma), wie sonst auch.
   function numDe(n) {
     const v = Number(n);
@@ -642,127 +677,123 @@
   }
 
   function renderWarmup() {
-    const wu = state.workout.warmup || (state.workout.warmup = defaultWarmup());
+    const wu = state.workout.warmup = normalizeWarmup(state.workout.warmup);
     const content = $("#warmup-content");
-    const seg = `<div class="seg wu-seg" data-wu-mode>
-      <button class="${wu.mode === "cardio" ? "" : "on"}" data-mode="mobility">Mobility</button>
-      <button class="${wu.mode === "cardio" ? "on" : ""}" data-mode="cardio">Cardio</button>
+    // Anzeige mit deutschem Dezimalkomma (Eingabe akzeptiert beides).
+    const val = (v) => (v === "" || v == null) ? "" : escapeHtml(String(v).replace(".", ","));
+    const c = wu.cardio;
+    const cardioSeg = `<div class="seg wu-cardio" role="group" aria-label="Cardio-Gerät">
+      ${CARDIO_KINDS.map(k => `<button class="${c && c.kind === k.key ? "on" : ""}" data-kind="${k.key}" aria-pressed="${!!(c && c.kind === k.key)}">${escapeHtml(k.label)}</button>`).join("")}
     </div>`;
-    content.innerHTML = seg + (wu.mode === "cardio" ? cardioFormHTML(wu.cardio) : mobilityListHTML());
-
-    // Mobility / Cardio umschalten
-    content.querySelectorAll("[data-wu-mode] button").forEach(b => {
-      b.addEventListener("click", () => {
-        wu.mode = b.dataset.mode === "cardio" ? "cardio" : "mobility";
-        saveActiveSession();
-        renderWarmup();
-      });
-    });
-
-    if (wu.mode === "cardio") bindCardioForm(content, wu.cardio);
-    else bindMobilityList(content);
-    updateWarmupLabel();
-  }
-
-  function mobilityListHTML() {
-    return WARMUP_ITEMS.map((text, i) => `
-      <div class="warmup-item${state.workout.warmupDone[i] ? " done" : ""}" data-warmup="${i}">
-        <button class="warmup-check${state.workout.warmupDone[i] ? " done" : ""}" aria-label="Warm-up-Punkt abhaken">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-        </button>
-        <span class="warmup-text">${text}</span>
-      </div>
-    `).join("");
-  }
-
-  function bindMobilityList(content) {
-    content.querySelectorAll(".warmup-item").forEach(row => {
-      const i = parseInt(row.dataset.warmup, 10);
-      // Ganze Zeile ist Tap-Ziel (nicht nur der 26px-Button) — daumenfreundlich.
-      row.addEventListener("click", () => {
-        state.workout.warmupDone[i] = !state.workout.warmupDone[i];
-        row.classList.toggle("done");
-        row.querySelector(".warmup-check").classList.toggle("done");
-        updateWarmupLabel();
-        saveActiveSession();
-      });
-    });
-  }
-
-  // Distanz-Einheit folgt der Cardio-Art: Rudern in Metern, Laufband in km.
-  function cardioUnit(kind) { return kind === "laufband" ? "km" : "m"; }
-  function cardioFormHTML(c) {
-    const unit = cardioUnit(c.kind);
-    const distMode = c.kind === "laufband" ? "decimal" : "numeric";
-    const val = (v) => (v === "" || v == null) ? "" : v;
-    return `<div class="cardio-form">
-      <div class="seg" data-cardio-kind>
-        <button class="${c.kind === "laufband" ? "" : "on"}" data-kind="rudern">Rudern</button>
-        <button class="${c.kind === "laufband" ? "on" : ""}" data-kind="laufband">Laufband</button>
-      </div>
-      <div class="cardio-fields">
+    const cardioFields = c ? `<div class="cardio-fields">
         <label class="cardio-field">
           <span class="cardio-lbl">Distanz</span>
-          <span class="cardio-input"><input class="val-input" type="text" inputmode="${distMode}" autocomplete="off" data-cardio="distance" value="${val(c.distance)}"/><i>${unit}</i></span>
+          <span class="cardio-input"><input class="val-input" type="text" inputmode="${cardioUnit(c.kind) === "m" ? "numeric" : "decimal"}" autocomplete="off" data-cardio="distance" value="${val(c.distance)}"/><i>${cardioUnit(c.kind)}</i></span>
         </label>
         <label class="cardio-field">
-          <span class="cardio-lbl">Minuten <em>optional</em></span>
+          <span class="cardio-lbl">Minuten</span>
           <span class="cardio-input"><input class="val-input" type="text" inputmode="numeric" autocomplete="off" data-cardio="minutes" value="${val(c.minutes)}"/><i>min</i></span>
         </label>
-      </div>
-    </div>`;
-  }
+      </div>` : `<p class="wu-hint">Gerät antippen, um Cardio einzutragen.</p>`;
+    const items = allMobility().map(m => {
+      const on = wu.mobility.includes(m.id);
+      return `<div class="warmup-item${on ? " done" : ""}" data-mob="${escapeHtml(m.id)}" role="button" aria-pressed="${on}">
+        <span class="warmup-check${on ? " done" : ""}" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+        <span class="warmup-text">${escapeHtml(m.label)}${m.dose ? ` <em>${escapeHtml(m.dose)}</em>` : ""}</span>
+        ${m.custom ? `<button class="wu-del" data-del-mob="${escapeHtml(m.id)}" aria-label="${escapeHtml(m.label)} aus der Liste entfernen">×</button>` : ""}
+      </div>`;
+    }).join("");
+    content.innerHTML = `
+      <p class="wu-sec">Cardio <em>optional</em></p>
+      ${cardioSeg}
+      <div class="cardio-form">${cardioFields}</div>
+      <p class="wu-sec">Mobility <em>optional</em></p>
+      <div class="wu-list">${items}</div>
+      <form class="wu-add" autocomplete="off">
+        <input type="text" id="wu-add-input" maxlength="60" placeholder="Eigene Übung, z. B. Schulterkreisen" aria-label="Eigene Mobility-Übung" />
+        <button type="submit" class="wu-add-btn" aria-label="Eigene Übung hinzufügen">${ICONS.plus}</button>
+      </form>`;
 
-  function bindCardioForm(content, c) {
-    // Art wechseln (ändert auch die Distanz-Einheit) → neu rendern.
-    content.querySelectorAll("[data-cardio-kind] button").forEach(b => {
-      b.addEventListener("click", () => {
-        c.kind = b.dataset.kind === "laufband" ? "laufband" : "rudern";
-        saveActiveSession();
-        renderWarmup();
-      });
-    });
+    // Cardio-Gerät: antippen wählt, erneut antippen hebt die Auswahl auf.
+    content.querySelectorAll(".wu-cardio button").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.kind;
+      if (wu.cardio && wu.cardio.kind === k) wu.cardio = null;
+      else wu.cardio = { kind: k, distance: wu.cardio ? wu.cardio.distance : "", minutes: wu.cardio ? wu.cardio.minutes : "" };
+      saveActiveSession();
+      renderWarmup();
+    }));
     // Distanz / Minuten — Komma als Dezimaltrenner erlaubt (z. B. 1,5 km).
     content.querySelectorAll("[data-cardio]").forEach(input => {
       const persist = (e) => {
-        const field = e.target.dataset.cardio;
+        if (!wu.cardio) return;
         const raw = e.target.value.trim().replace(",", ".");
-        c[field] = raw === "" ? "" : parseFloat(raw);
+        const n = parseFloat(raw);
+        wu.cardio[e.target.dataset.cardio] = raw === "" || !Number.isFinite(n) ? "" : n;
         updateWarmupLabel();
         saveActiveSession();
       };
       input.addEventListener("input", persist);
       input.addEventListener("change", persist);
     });
+    // Mobility abhaken (ganze Zeile ist Tap-Ziel).
+    content.querySelectorAll(".warmup-item[data-mob]").forEach(row => row.addEventListener("click", (e) => {
+      if (e.target.closest(".wu-del")) return;
+      const id = row.dataset.mob;
+      wu.mobility = wu.mobility.includes(id) ? wu.mobility.filter(x => x !== id) : [...wu.mobility, id];
+      row.classList.toggle("done");
+      row.querySelector(".warmup-check").classList.toggle("done");
+      row.setAttribute("aria-pressed", String(wu.mobility.includes(id)));
+      updateWarmupLabel();
+      saveActiveSession();
+    }));
+    // Eigene Übung entfernen (nur aus der Auswahlliste; Verlauf behält den Namen).
+    content.querySelectorAll(".wu-del").forEach(btn => btn.addEventListener("click", async () => {
+      const id = btn.dataset.delMob;
+      const ok = await confirmSheet({ title: "Eigene Übung entfernen?", message: `„${mobilityLabel(id)}" verschwindet aus der Auswahl. Gespeicherte Trainings behalten den Eintrag.`, confirmLabel: "Entfernen", cancelLabel: "Behalten", danger: true });
+      if (!ok) return;
+      saveCustomMobility(loadCustomMobility().filter(x => x.id !== id));
+      wu.mobility = wu.mobility.filter(x => x !== id);
+      saveActiveSession();
+      renderWarmup();
+    }));
+    // Eigene Übung hinzufügen → dauerhaft gespeichert und gleich abgehakt.
+    content.querySelector(".wu-add").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = $("#wu-add-input");
+      const label = input.value.trim().replace(/\s+/g, " ").slice(0, 60);
+      if (!label) return;
+      const existing = allMobility().find(m => m.label.toLowerCase() === label.toLowerCase());
+      const id = existing ? existing.id : "custom_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      if (!existing) saveCustomMobility([...loadCustomMobility(), { id, label }]);
+      if (!wu.mobility.includes(id)) wu.mobility.push(id);
+      saveActiveSession();
+      renderWarmup();
+    });
+    updateWarmupLabel();
   }
 
-  // Kurzfassung fürs Banner-Meta (z. B. „Rudern · 1.500 m").
+  // Kurzfassung (z. B. „Crossover · 1,2 km · 8 min").
   function cardioShort(c) {
     if (!c) return "";
-    const kind = c.kind === "laufband" ? "Laufband" : "Rudern";
-    const d = (c.distance === "" || c.distance == null) ? null : c.distance;
-    return d != null ? `${kind} · ${numDe(d)} ${cardioUnit(c.kind)}` : kind;
+    const k = cardioKind(c.kind);
+    const parts = [k ? k.label : c.kind];
+    if (c.distance !== "" && c.distance != null) parts.push(`${numDe(c.distance)} ${cardioUnit(c.kind)}`);
+    if (c.minutes !== "" && c.minutes != null) parts.push(`${numDe(c.minutes)} min`);
+    return parts.join(" · ");
   }
 
   function updateWarmupLabel() {
-    const wu = state.workout.warmup || defaultWarmup();
-    const label = $("#warmup-label");
-    const meta = $("#warmup-meta");
-    if (wu.mode === "cardio") {
-      // Cardio hat bewusst keinen „erledigt"-Status — Meta zeigt nur die Werte.
-      label.textContent = "Warm-up";
-      meta.textContent = cardioShort(wu.cardio) || "Cardio";
-      $("#warmup-check").classList.remove("on");
-      $("#warmup-banner").classList.remove("wu-complete");
-      return;
-    }
-    const total = WARMUP_ITEMS.length;
-    const done = state.workout.warmupDone.filter(Boolean).length;
-    const allDone = done === total;
-    label.textContent = allDone ? "Warm-up erledigt" : "Warm-up";
-    meta.textContent = `${done}/${total}`;
-    $("#warmup-check").classList.toggle("on", allDone);
-    $("#warmup-banner").classList.toggle("wu-complete", allDone);
+    const wu = normalizeWarmup(state.workout.warmup);
+    const parts = [];
+    if (wu.cardio) parts.push(cardioShort(wu.cardio));
+    if (wu.mobility.length) parts.push(`${wu.mobility.length} Mobility`);
+    const any = parts.length > 0;
+    $("#warmup-label").textContent = any ? "Warm-up erledigt" : "Warm-up";
+    $("#warmup-meta").textContent = any ? parts.join(" + ") : "optional";
+    $("#warmup-check").classList.toggle("on", any);
+    $("#warmup-banner").classList.toggle("wu-complete", any);
   }
 
   // ─── Session-Marker (Periode / wenig Energie / krank) ─────
@@ -1448,22 +1479,19 @@
     return out;
   }
 
-  // Warm-up schlank für den Verlauf: bei Mobility nur der Modus, bei Cardio
-  // zusätzlich Art + Distanz/Minuten (leere Werte → null, kein NaN).
+  // Warm-up für den Verlauf: Cardio (leere Werte → null) und die Mobility-
+  // Übungen MIT Namen, damit der Verlauf lesbar bleibt, auch wenn eine eigene
+  // Übung später aus der Auswahl entfernt wird.
   function serializeWarmup(wu) {
-    if (!wu || wu.mode !== "cardio") return { mode: "mobility" };
-    const c = wu.cardio || {};
+    const w = normalizeWarmup(wu);
     const numOrNull = (v) => {
       const n = Number(v);
       return (v === "" || v == null || !Number.isFinite(n)) ? null : n;
     };
     return {
-      mode: "cardio",
-      cardio: {
-        kind: c.kind === "laufband" ? "laufband" : "rudern",
-        distance: numOrNull(c.distance),
-        minutes: numOrNull(c.minutes)
-      }
+      v: 2,
+      cardio: w.cardio ? { kind: w.cardio.kind, distance: numOrNull(w.cardio.distance), minutes: numOrNull(w.cardio.minutes) } : null,
+      mobility: w.mobility.map(id => ({ id, label: mobilityLabel(id) || id }))
     };
   }
 
@@ -1928,17 +1956,24 @@
   }
 
   // Warm-up-Zeile für die Session-Detailansicht — zeigt, was gemacht wurde.
+  // Liest das aktuelle (v: 2) und das alte Format ({mode, cardio}).
   // Alte Sessions ohne Warm-up-Feld liefern "" → es wird nichts angezeigt.
   function formatWarmup(wu) {
     if (!wu || typeof wu !== "object") return "";
-    if (wu.mode === "cardio" && wu.cardio) {
-      const c = wu.cardio;
-      const kind = c.kind === "laufband" ? "Laufband" : "Rudern";
-      const unit = c.kind === "laufband" ? "km" : "m";
+    if (wu.v === 2) {
       const parts = [];
-      if (c.distance != null) parts.push(`${numDe(c.distance)} ${unit}`);
-      if (c.minutes != null) parts.push(`${numDe(c.minutes)} min`);
-      return `Warm-up: ${kind}${parts.length ? " " + parts.join(", ") : ""}`;
+      if (wu.cardio) {
+        const c = { ...wu.cardio, distance: wu.cardio.distance ?? "", minutes: wu.cardio.minutes ?? "" };
+        parts.push(cardioShort(c));
+      }
+      if (Array.isArray(wu.mobility) && wu.mobility.length) {
+        parts.push("Mobility: " + wu.mobility.map(m => (m && m.label) || m).join(", "));
+      }
+      return parts.length ? `Warm-up: ${parts.join(" · ")}` : "";
+    }
+    if (wu.mode === "cardio" && wu.cardio) {
+      const c = { ...wu.cardio, distance: wu.cardio.distance ?? "", minutes: wu.cardio.minutes ?? "" };
+      return `Warm-up: ${cardioShort(c)}`;
     }
     if (wu.mode === "mobility") return "Warm-up: Mobility";
     return "";
@@ -2635,6 +2670,7 @@
 
   // ─── Settings-Ansicht ────────────────────────────────
   function renderSettings() {
+    $("#setting-name").value = state.settings.name || "";
     $("#setting-sound").checked = state.settings.sound;
     $("#setting-vibration").checked = state.settings.vibration;
     $("#setting-rest").value = state.settings.defaultRest;
@@ -2783,6 +2819,10 @@
       renderCalendar();
     });
 
+    $("#setting-name").addEventListener("input", (e) => {
+      state.settings.name = e.target.value.trim().slice(0, 30);
+      saveSettings();
+    });
     $("#setting-sound").addEventListener("change", (e) => {
       state.settings.sound = e.target.checked;
       saveSettings();

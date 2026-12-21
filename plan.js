@@ -4,12 +4,30 @@
  * Die Übungs-IDs verweisen auf EXERCISES in exercises.js.
  */
 
-const WARMUP_ITEMS = [
-  "Cat-Cow (Vierfüßlerstand, Rücken rund/hohl) — 10 Wdh.",
-  "Thoracic Rotation (Hand zum Himmel drehen) — 8 pro Seite",
-  "Hüftbeuger-Dehnung (Ausfallschritt) — 30 s pro Seite",
-  "Glute Bridge (Becken heben) — 15 Wdh.",
-  "Band Pull-Apart (mit Theraband) — 15 Wdh."
+// Warm-up-Katalog. Nichts ist vorausgewählt: pro Einheit wählt man optional
+// ein Cardio-Gerät und/oder beliebige Mobility-Übungen. Eigene Mobility-
+// Übungen kommen aus localStorage (gym.v1.customMobility) dazu.
+// Die ersten fünf IDs entsprechen der früheren festen Liste (gleiche Reihenfolge).
+const CARDIO_KINDS = [
+  { key: "crossover", label: "Crossover", unit: "km", hint: "Crosstrainer mit seitlicher Bewegung" },
+  { key: "laufband",  label: "Laufband",  unit: "km" },
+  { key: "rudern",    label: "Rudern",    unit: "m" }
+];
+
+const MOBILITY_ITEMS = [
+  { id: "cat_cow",           label: "Cat-Cow",                     dose: "10 Wdh." },
+  { id: "thoracic_rotation", label: "Thoracic Rotation",           dose: "8 pro Seite" },
+  { id: "hip_flexor",        label: "Hüftbeuger-Dehnung",          dose: "30 s pro Seite" },
+  { id: "glute_bridge",      label: "Glute Bridge",                dose: "15 Wdh." },
+  { id: "band_pull_apart",   label: "Band Pull-Apart",             dose: "15 Wdh." },
+  { id: "worlds_greatest",   label: "World's Greatest Stretch",    dose: "5 pro Seite" },
+  { id: "hip_90_90",         label: "90/90 Hüftrotation",          dose: "8 pro Seite" },
+  { id: "hip_circles",       label: "Hüftkreisen",                 dose: "10 pro Richtung" },
+  { id: "ankle_rocks",       label: "Sprunggelenk-Mobilisation",   dose: "10 pro Seite" },
+  { id: "thread_needle",     label: "Thread the Needle",           dose: "8 pro Seite" },
+  { id: "arm_circles",       label: "Armkreisen",                  dose: "15 pro Richtung" },
+  { id: "dead_bug",          label: "Dead Bug",                    dose: "10 pro Seite" },
+  { id: "bird_dog",          label: "Bird Dog",                    dose: "8 pro Seite" }
 ];
 
 const PLAN = {
@@ -56,7 +74,7 @@ const PLAN = {
     ]
   },
   // Zweiter, paralleler Plan nur mit Maschinen-Übungen — für Tage
-  // ohne Lust auf freie Gewichte. Elenas Variante (Ganzkörper), alle Übungen
+  // ohne Lust auf freie Gewichte. Ganzkörper-Variante, alle Übungen
   // haben equipment === "Maschine".
   M: {
     title: "Maschinen",

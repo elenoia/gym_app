@@ -23,7 +23,7 @@
         <div class="hh-row">
           <div>
             <p class="ovl" id="home-date">—</p>
-            <h1 class="greeting">Hallo Elena!</h1>
+            <h1 class="greeting" id="greeting">Hallo!</h1>
           </div>
           <div class="hh-actions">
             <button class="iconbtn" id="open-stats" aria-label="Statistik">
@@ -182,6 +182,10 @@
         <div class="spacer"></div>
       </header>
       <div class="settings-list">
+        <label class="setting-row">
+          <span>Dein Name <em class="setting-opt">optional</em></span>
+          <input type="text" id="setting-name" maxlength="30" autocomplete="given-name" placeholder="für die Begrüßung" />
+        </label>
         <label class="setting-row">
           <span>Timer-Sound</span>
           <input type="checkbox" id="setting-sound" />

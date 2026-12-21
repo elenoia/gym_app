@@ -1125,3 +1125,31 @@ h1, h2, h3 {
 .calendar-day.selected { outline: 2px solid var(--text); outline-offset: 2px; }
 .calendar-empty { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .calendar-add-day { margin-top: 14px; }
+
+/* ── Warm-up: Cardio + Mobility, beides optional (Schritt 2) ── */
+.wu-sec { margin: 14px 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.wu-sec:first-child { margin-top: 4px; }
+.wu-sec em { font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); margin-left: 4px; }
+.wu-cardio button { min-height: 44px; }
+.wu-hint { margin: 0 2px 4px; font-size: 12.5px; color: var(--muted); }
+.warmup-item { min-height: 48px; }
+.warmup-text em { font-style: normal; color: var(--muted); font-size: 12px; margin-left: 4px; }
+/* Gewählt = gemacht: hervorgehoben statt durchgestrichen. */
+.warmup-item.done { background: var(--accent-soft); }
+.warmup-item.done .warmup-text { color: var(--text); text-decoration: none; }
+.warmup-item .warmup-check { transition: none; }
+.wu-del { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%;
+  font-size: 20px; line-height: 1; color: var(--muted); }
+.wu-del:active { background: var(--surface-2); color: var(--danger); }
+.wu-add { display: flex; gap: 8px; margin-top: 10px; }
+.wu-add input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
+  padding: 11px 16px; color: var(--text); }
+.wu-add input:focus { outline: none; border-color: var(--accent); }
+.wu-add-btn { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-line); }
+
+/* Einstellungen: Name */
+.setting-opt { font-style: normal; font-size: 12px; color: var(--muted); margin-left: 4px; }
+.setting-row input[type="text"] { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-xs);
+  color: var(--text); padding: 8px 12px; width: 150px; text-align: right; }
+.setting-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
