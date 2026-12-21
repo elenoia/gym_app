@@ -47,7 +47,7 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   // Suche geht über alle Regionen („Beine & Po" offen, Suche „halo" findet Schultern-Übung)
   await page.fill("#impro-query", "halo");
   const found = await page.locator(".impro-pick .impro-main b").allTextContents();
-  assert(found.length === 1 && /Kettlebell Halo/.test(found[0]), `Suche über alle Gruppen (${found.join(", ")})`);
+  assert(found.length === 1 && /Halo \(Kurzhantel\)/.test(found[0]), `Suche über alle Gruppen (${found.join(", ")})`);
   await page.fill("#impro-query", "zzzz");
   assert(await page.locator(".picker-empty").isVisible(), "leere Suche → Hinweis");
   await page.fill("#impro-query", "bulgar");
@@ -57,9 +57,9 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   await page.locator('.impro-region[data-group="beine_po"] .impro-next').click();   // „Weiter zu Brust"
   assert(await page.locator('.impro-region.open[data-group="brust"]').count() === 1, "„Weiter zu …“ öffnet die nächste Region");
   await page.locator('.impro-region[data-group="schultern"] .impro-region-head').click();
-  await page.locator(".impro-pick", { hasText: "Kettlebell Halo" }).first().click();
+  await page.locator(".impro-pick", { hasText: "Halo (Kurzhantel)" }).first().click();
   assert(/3 Übungen/.test(await page.locator("#impro-start").textContent()), "3 gewählt (Start-Button zählt)");
-  const halNum = await page.locator(".impro-pick.on", { hasText: "Kettlebell Halo" }).locator(".impro-check i").textContent();
+  const halNum = await page.locator(".impro-pick.on", { hasText: "Halo (Kurzhantel)" }).locator(".impro-check i").textContent();
   assert(halNum.trim() === "3", `Nummer = Tipp-Reihenfolge (Halo ${halNum.trim()})`);
   const beineCount = await page.locator('.impro-region[data-group="beine_po"] .impro-region-count').textContent();
   assert(beineCount.trim() === "2", `Region zählt ihre Auswahl (${beineCount.trim()})`);

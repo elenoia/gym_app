@@ -1910,7 +1910,9 @@
   const improState = { dayKey: "I", selected: [], open: null, query: "" };
 
   function improGroupsOf(day, id) {
-    const muscles = (EXERCISES[id] && EXERCISES[id].muscles) || [];
+    const ex = EXERCISES[id] || {};
+    if (Array.isArray(ex.improRegions)) return day.regions.filter(r => ex.improRegions.includes(r.key));
+    const muscles = ex.muscles || [];
     return day.regions.filter(r => r.muscles.some(m => muscles.includes(m)));
   }
   function buildImproExercise(day, id, last, lastWeights) {

@@ -1259,9 +1259,9 @@ const EXERCISES = {
   // Frontansicht: Kettlebell (kopfüber am Horn) kreist eng um den Kopf.
   // Hinter dem Kopf wird sie halbtransparent, damit die Umrundung lesbar ist.
   kettlebell_halo: {
-    name: "Kettlebell Halo",
+    name: "Halo (Kurzhantel)",
     target: "Schultern, Rumpf",
-    notes: "Kettlebell am Horn kopfüber halten, eng um den Kopf kreisen, Rumpf fest, Rippen unten. Richtung abwechseln.",
+    notes: "Kurzhantel senkrecht vor der Brust halten, eng um den Kopf kreisen, Rumpf fest, Rippen unten. Richtung abwechseln. Geht auch mit Kettlebell.",
     svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
       <g fill="none" stroke-linecap="round" stroke-linejoin="round">
         <!-- Boden -->
@@ -1448,6 +1448,8 @@ const EXERCISES = {
  *                  invertiert, wo Progression bewertet wird (lastBest etc.), und
  *                  zählt 0 kg zur Tonnage. UI-Label: "Gegengewicht (kg)".
  *   startDuration – optionale Startdauer (Sek.) für metric:"duration".
+ *   improRegions – optional: feste Impro-Region(en) (Keys aus PLAN.I.regions).
+ *                  Überschreibt die Zuordnung über `muscles`.
  *   repsPerDirection – true, wenn Wdh. pro Richtung gezählt werden (z. B. Halo:
  *                  erst links-, dann rechtsherum). Nur Beschriftung, Tonnage
  *                  unverändert. UI-Label: "Wdh. pro Richtung".
@@ -1461,7 +1463,8 @@ const EXERCISE_META = {
   bankdruecken:     { equipment: "Freihantel",    unilateral: false, muscles: ["Brust", "Schultern", "Trizeps"], alternatives: ["butterfly", "liegestuetze"] },
   butterfly:        { equipment: "Maschine",      unilateral: false, muscles: ["Brust"],                          alternatives: ["bankdruecken", "liegestuetze", "schraege_chestpress"] },
   latzug_breit:     { equipment: "Kabel",         unilateral: false, muscles: ["Latissimus", "Oberer Rücken"],   alternatives: ["latzug_eng", "kabelrudern", "klimmzug_unterstuetzt"] },
-  rueckenstrecker:  { equipment: "Körpergewicht", unilateral: false, muscles: ["Unterer Rücken", "Gesäß"],       alternatives: ["hip_thrust", "rdl"] },
+  // Impro: fest in „Rumpf" (statt über die Muskeln in Rücken / Beine & Po).
+  rueckenstrecker:  { equipment: "Körpergewicht", unilateral: false, muscles: ["Unterer Rücken", "Gesäß"],       alternatives: ["hip_thrust", "rdl"], improRegions: ["rumpf"] },
   bauchmaschine:    { equipment: "Maschine",      unilateral: false, muscles: ["Bauch"],                          alternatives: ["knee_tuck_ball", "bosu_core", "rotary_torso"] },
   knee_tuck_ball:   { equipment: "Körpergewicht", unilateral: false, muscles: ["Bauch", "Core"],                  alternatives: ["bauchmaschine", "bosu_core"] },
   beinstrecker:     { equipment: "Maschine",      unilateral: false, muscles: ["Quadrizeps"],                     alternatives: ["beinpresse"] },
@@ -1507,9 +1510,9 @@ const EXERCISE_META = {
   // Breites Kabelrudern (Ellbogen auf Schulterhöhe) — hintere Schulter primär.
   // Impro: Slot „Schultern" (Hintere Schulter/Trapez), auch „Rücken" (Oberer Rücken/Rhomboiden).
   rear_delt_row:    { equipment: "Kabel",         unilateral: false, muscles: ["Hintere Schulter", "Oberer Rücken", "Rhomboiden", "Trapez"], alternatives: ["face_pulls", "rear_delt_pull"] },
-  // Mobilität/Kraft über Kopf. Wdh. werden pro Richtung gezählt (repsPerDirection).
-  // Impro: Slot „Schultern", auch „Rumpf".
-  kettlebell_halo:  { equipment: "Kettlebell",    unilateral: false, muscles: ["Schultern", "Rumpf"],             alternatives: [], repsPerDirection: true },
+  // Mobilität/Kraft über Kopf, meist mit Kurzhantel (ID bleibt wegen des Verlaufs).
+  // Wdh. werden pro Richtung gezählt (repsPerDirection). Impro: nur „Schultern".
+  kettlebell_halo:  { equipment: "Kurzhantel",    unilateral: false, muscles: ["Schultern", "Rumpf"],             alternatives: [], repsPerDirection: true, improRegions: ["schultern"] },
   // Einbeinig mit kleiner Hantelscheibe in der Hand; Gewicht = Scheibe, pro Seite.
   // Impro: Gruppe „Beine & Po". Trainingsübung, bewusst NICHT im Warm-up.
   // Rumpfrotation an der Maschine. Wdh. pro Richtung (wie Halo). Impro: Gruppe „Rumpf".
@@ -1540,6 +1543,8 @@ Object.entries(EXERCISES).forEach(([id, ex]) => {
   ex.startDuration = meta.startDuration ?? null;
   // Wdh. pro Richtung (nur Beschriftung im UI).
   ex.repsPerDirection = meta.repsPerDirection ?? false;
+  // Feste Impro-Region(en), sonst Zuordnung über die Muskeln.
+  ex.improRegions = meta.improRegions ?? null;
   // Vorbelegte Notiz; von der Nutzerin editierbar (gespeichert pro Übung).
   // Reihenfolge: spezifische META-Notiz (z. B. Kabelrudern) → sonst der
   // Ausführungs-Tipp der Übung, damit beim Training direkt ein Hinweis steht.

@@ -1,4 +1,4 @@
-// Neue Übungen „Rear Delt Row“ + „Kettlebell Halo“: Daten-Modell, Alternativen
+// Neue Übungen „Rear Delt Row“ + „Halo (Kurzhantel)“ (ID kettlebell_halo): Daten-Modell, Alternativen
 // (beidseitig), Impro-Filter, Loggen, Verlauf, PR-Liste, Wdh.-pro-Richtung-Label
 // und dass vorhandene localStorage-Daten unangetastet bleiben.
 const { chromium, devices } = require("playwright");
@@ -34,7 +34,7 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
       lw: JSON.parse(localStorage.getItem("gym.v1.lastWeights"))
     }));
     assert(m.row.name === "Rear Delt Row (breites Kabelrudern)" && m.row.equipment === "Kabel" && !m.row.unilateral && m.row.metric === "weight", "Rear Delt Row: Kabel, bilateral, Gewicht × Wdh.");
-    assert(m.halo.name === "Kettlebell Halo" && m.halo.equipment === "Kettlebell" && !m.halo.unilateral && m.halo.repsPerDirection, "Halo: Kettlebell, bilateral, Wdh. pro Richtung");
+    assert(m.halo.name === "Halo (Kurzhantel)" && m.halo.equipment === "Kurzhantel" && !m.halo.unilateral && m.halo.repsPerDirection, "Halo: Kurzhantel, bilateral, Wdh. pro Richtung");
     assert(m.row.alternatives.includes("face_pulls") && m.row.alternatives.includes("rear_delt_pull"), "Row → Face Pulls + Rear Delt Pull");
     assert(m.faceAlts.includes("rear_delt_row") && m.pullAlts.includes("rear_delt_row"), "Rückverlinkung beidseitig");
     assert(m.lw.rear_delt_row === undefined && m.lw.kettlebell_halo === undefined, "frische Gewichtshistorie (kein lastWeights-Eintrag)");
@@ -42,10 +42,11 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
 
     // ── Impro-Filter: Kandidaten je Region (gleiche Logik wie chooseImproExercise) ──
     const pool = await page.evaluate(() => Object.fromEntries(PLAN.I.regions.map(r => [r.key,
-      Object.keys(EXERCISES).filter(id => EXERCISES[id].muscles.some(mu => r.muscles.includes(mu)))])));
+      Object.keys(EXERCISES).filter(id => EXERCISES[id].improRegions ? EXERCISES[id].improRegions.includes(r.key) : EXERCISES[id].muscles.some(mu => r.muscles.includes(mu)))])));
     assert(pool.schultern.includes("rear_delt_row") && pool.ruecken.includes("rear_delt_row"), "Row in Impro „Schultern“ + „Rücken“");
-    assert(pool.schultern.includes("kettlebell_halo") && pool.rumpf.includes("kettlebell_halo"), "Halo in Impro „Schultern“ + „Rumpf“");
+    assert(pool.schultern.includes("kettlebell_halo") && !pool.rumpf.includes("kettlebell_halo"), "Halo nur in Impro „Schultern“");
     assert(!pool.brust.includes("rear_delt_row") && !pool.beine_po.includes("kettlebell_halo"), "nicht in fremden Regionen");
+    assert(pool.rumpf.includes("rueckenstrecker") && !pool.ruecken.includes("rueckenstrecker") && !pool.beine_po.includes("rueckenstrecker"), "Hyperextension nur in Impro „Rumpf“");
 
     // ── Impro-Session: im Baukasten Rear Delt Row + Halo wählen ──
     async function improBuild(names) {
@@ -61,7 +62,7 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
       await page.waitForSelector("#view-workout.active");
     }
     async function improSession(rowW, haloW) {
-      await improBuild(["Rear Delt Row", "Kettlebell Halo"]);
+      await improBuild(["Rear Delt Row", "Halo (Kurzhantel)"]);
       for (const [id, w] of [["rear_delt_row", rowW], ["kettlebell_halo", haloW]]) {
         const ex = page.locator(`.ex-card[data-ex-id="${id}"]`);
         if (id === "kettlebell_halo") {
@@ -96,7 +97,7 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
     await page.waitForSelector("#view-stats.active");
     const prText = await page.locator(".pr-list").innerText();
     assert(/Rear Delt Row[^\n]*\n?[^\n]*17,5 kg/.test(prText), "PR Rear Delt Row = 17,5 kg");
-    assert(/Kettlebell Halo[^\n]*\n?[^\n]*10 kg/.test(prText), "PR Kettlebell Halo = 10 kg");
+    assert(/Halo \(Kurzhantel\)[^\n]*\n?[^\n]*10 kg/.test(prText), "PR Halo = 10 kg");
     await page.click("#stats-pick");
     await page.waitForSelector("#picker.visible");
     await page.locator("#picker-list .picker-option", { hasText: "Rear Delt Row" }).first().click();
