@@ -108,3 +108,9 @@ Screenshots landen in `tools/screenshots/`.
 Alles bleibt auf deinem Gerät. Kein Backend, kein Tracking, keine Cookies,
 keine externen Schriftarten. „Daten zurücksetzen" in den Einstellungen
 leert den localStorage für diese URL.
+
+## Schrift
+
+Ranade (Indian Type Foundry, über Fontshare, ITF Free Font License) liegt
+als WOFF2 in `fonts/` und wird vom Service Worker vorab gecacht — die App
+lädt keine Schrift aus dem Netz und funktioniert offline.

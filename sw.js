@@ -1,9 +1,9 @@
 // Service Worker — separate Caches: "shell" für die App-Dateien, "static" für Bilder.
 // Strategie:
 //   - HTML/JS/CSS: network-first mit Cache-Fallback (Updates kommen direkt an).
-//   - Bilder/Icons: cache-first (selten Änderungen).
+//   - Bilder/Icons/Schriften: cache-first (selten Änderungen).
 // Beim Versions-Bump unten wird der alte Shell-Cache entsorgt.
-const VERSION = "v14";
+const VERSION = "v15";
 const SHELL_CACHE = `gym-shell-${VERSION}`;
 const STATIC_CACHE = `gym-static-${VERSION}`;
 
@@ -18,7 +18,11 @@ const SHELL_ASSETS = [
 ];
 const STATIC_ASSETS = [
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./fonts/ranade-300.woff2",
+  "./fonts/ranade-400.woff2",
+  "./fonts/ranade-500.woff2",
+  "./fonts/ranade-700.woff2"
 ];
 
 self.addEventListener("install", (e) => {
@@ -49,7 +53,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isImage = /\.(png|jpg|jpeg|webp|svg|ico)$/i.test(url.pathname);
+  const isImage = /\.(png|jpg|jpeg|webp|svg|ico|woff2)$/i.test(url.pathname);
   if (isImage) {
     e.respondWith(cacheFirst(req, STATIC_CACHE));
     return;

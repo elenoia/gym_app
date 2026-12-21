@@ -453,9 +453,9 @@ h1, h2, h3 {
 .picker-option-sub { font-size: 12px; color: var(--muted); }
 /* Lange Listen (Repertoire) scrollbar halten, Sheet bleibt kompakt. */
 /* Höhe dynamisch deckeln, damit die Treffer im sichtbaren Bereich bleiben
-   (--vv-height = sichtbare Höhe über der Tastatur; ~230px Reserve für
+   (--vv-height = sichtbare Höhe über der Tastatur; ~250px Reserve für
    Titel/Suchfeld/Button/Paddings). */
-.picker-list { max-height: min(52vh, calc(var(--vv-height, 100dvh) - 230px)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.picker-list { max-height: min(52vh, calc(var(--vv-height, 100dvh) - 250px)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .picker-search { width: 100%; margin: 4px 0 10px; padding: 11px 13px; background: var(--bg);
   border: 1px solid var(--line); border-radius: 12px; color: var(--text); font: inherit; font-size: 15px; outline: none; transition: border-color .15s; }
 .picker-search:focus { border-color: var(--accent); }
@@ -1112,9 +1112,6 @@ h1, h2, h3 {
 .active-ovl { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700;
   letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 .active-card.stale .active-ovl { color: var(--danger); }
-.active-pulse { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: active-pulse 1.6s ease-in-out infinite; }
-@keyframes active-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .active-pulse { animation: none; } }
 .active-name { font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
 .active-meta { font-size: 13px; color: var(--dim); }
 .active-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 12px; }
@@ -1153,3 +1150,190 @@ h1, h2, h3 {
 .setting-row input[type="text"] { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-xs);
   color: var(--text); padding: 8px 12px; width: 150px; text-align: right; }
 .setting-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
+
+/* ════════════════════════════════════════════════════════════════
+   Redesign „Bunt · Nacht" — Ranade, Verlaufsflecken mit Körnung,
+   Glas-Karten ohne Außenlinien. Überschreibt die Atelier-Tokens oben.
+   ════════════════════════════════════════════════════════════════ */
+@font-face { font-family: "Ranade"; src: url("fonts/ranade-300.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Ranade"; src: url("fonts/ranade-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Ranade"; src: url("fonts/ranade-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Ranade"; src: url("fonts/ranade-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --bg: #1A1838;
+  --surface: rgba(34, 30, 72, 0.58);       /* Glas-Karte */
+  --surface-2: rgba(255, 255, 255, 0.10);  /* gedrückt / sekundär */
+  --solid: #24204A;                          /* undurchsichtig: Sheets, Timer */
+  --field: rgba(10, 8, 30, 0.38);            /* Eingabefelder in Karten */
+  --line: rgba(255, 246, 240, 0.10);         /* nur noch für Trennlinien */
+
+  --text: #FFF6F0;
+  --dim: #E4D6E6;
+  --muted: #C2B4CC;
+
+  --accent: #FF96AB;
+  --on-accent: #3A0F1A;
+  --accent-soft: rgba(255, 150, 171, 0.18);
+  --accent-line: rgba(255, 150, 171, 0.40);
+  --accent-strong: #FFB0C0;
+  --danger: #FF8F7A;
+
+  --r: 28px;
+  --r-sm: 22px;
+  --r-xs: 15px;
+
+  --ui: "Ranade", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+/* Hintergrund: feste Farbflecken (Pink, Violett, Orange, Blau) + Körnung.
+   Reine Verläufe statt filter:blur → günstig auf dem iPhone. */
+html { background: var(--bg); }
+body { background: transparent; }
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body::before {
+  background:
+    radial-gradient(42% 30% at 6% 10%,  rgba(255, 111, 160, .70), transparent 70%),
+    radial-gradient(38% 26% at 100% 0%, rgba(61, 107, 255, .65), transparent 70%),
+    radial-gradient(44% 30% at 100% 42%, rgba(123, 92, 255, .70), transparent 70%),
+    radial-gradient(50% 34% at 4% 88%, rgba(255, 159, 107, .62), transparent 70%),
+    var(--bg);
+}
+body::after {
+  opacity: .22; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 180px 180px;
+}
+
+h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
+
+/* Keine Außenlinien an Buttons und Karten. */
+button, .today-card, .day-card, .recap, .warmup-chip, .ex-figure, .detail-hero, .tag, .scheme,
+.note-card, .alt, .picker-option, .timer-card, .sheet-card, .seg, .note-edit, .editor-ex,
+.editor-date-row, .stats-cell, .stats-card, .active-card, .cardio-input, .finish-date-row { border: 0 !important; }
+
+/* Eingabefelder: dunkle Mulde statt Rahmen, Fokus als weicher Ring. */
+.picker-search, .editor-field input, .editor-date-row input[type="date"], .finish-date-row input[type="date"],
+.wu-add input, .setting-row input[type="text"], .setting-row input[type="number"], .sheet-card textarea, .stepper, .cardio-input {
+  background: var(--field); border: 0;
+}
+.picker-search:focus, .editor-field input:focus, .editor-date-row input[type="date"]:focus,
+.finish-date-row input[type="date"]:focus, .wu-add input:focus, .setting-row input[type="text"]:focus {
+  outline: none; box-shadow: 0 0 0 2px var(--accent-line);
+}
+
+/* Home */
+.greeting { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; }
+.ovl { font-size: 13px; font-weight: 500; color: var(--dim); }
+.section-label { font-size: 15px; font-weight: 500; color: var(--dim); }
+.iconbtn { width: 48px; height: 48px; background: var(--surface); color: var(--text);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.iconbtn:active { background: var(--surface-2); }
+
+.today-card, .day-card, .recap-cell, .active-card { -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.today-card { border-radius: var(--r); padding: 20px; }
+.today-name { font-size: 24px; font-weight: 500; }
+.today-mascot { width: 56px; height: 56px; border-radius: 18px; }
+.today-go { border-radius: 999px; padding: 11px 20px; font-size: 15px; }
+.day-card { min-height: 86px; border-radius: 26px; padding: 14px 16px; gap: 14px; }
+.day-badge { width: 56px; height: 56px; border-radius: 18px; padding: 9px; }
+.day-name { font-size: 19px; font-weight: 500; }
+.day-muscles { font-size: 14px; }
+.day-last { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.recap { grid-template-columns: repeat(2, 1fr); gap: 10px; background: none; border-radius: 0; overflow: visible; }
+.recap-cell { align-items: flex-start; gap: 4px; padding: 20px 18px; background: var(--surface); border-radius: 24px; }
+.recap-cell + .recap-cell::before { display: none; }
+.recap-n { font-size: 44px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; color: var(--text); }
+.recap-n.accent { color: var(--accent); }
+.recap-n small { font-size: 20px; font-weight: 400; }
+.recap-l { font-size: 13px; color: var(--dim); }
+
+/* „Training läuft"-Karte mit Figur und Fortschrittsring */
+.active-card { gap: 16px; padding: 22px; margin-bottom: 22px; border-radius: 30px;
+  background: rgba(34, 30, 72, 0.66); box-shadow: 0 18px 50px rgba(0, 0, 0, .18); }
+.active-card.stale { box-shadow: inset 0 0 0 2px rgba(255, 143, 122, .55), 0 18px 50px rgba(0, 0, 0, .18); }
+.active-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.active-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.active-ovl { gap: 10px; font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--accent); }
+.active-fig { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 14px; background: var(--accent-soft);
+  display: grid; place-items: center; color: var(--accent); }
+.active-fig svg { width: 30px; height: 30px; }
+.active-fig .lift { transform-box: fill-box; transform-origin: 50% 100%; animation: lift 1.3s ease-in-out infinite; }
+@keyframes lift { 0%, 100% { transform: scaleY(.62); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .active-fig .lift { animation: none; } }
+.active-name { font-size: 28px; font-weight: 500; }
+.active-meta { font-size: 14px; }
+.active-ring { position: relative; width: 76px; height: 76px; flex: 0 0 auto; }
+.active-ring svg { width: 100%; height: 100%; display: block; }
+.active-ring circle { fill: none; stroke-width: 8; }
+.ring-track { stroke: rgba(255, 246, 240, .12); }
+.ring-fill { stroke: var(--accent); stroke-linecap: round; }
+.active-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 700; }
+.active-actions { grid-template-columns: 1fr 1fr; margin-top: 0; }
+
+/* Große runde Buttons */
+.big-btn { min-height: 58px; font-size: 17px; background: rgba(255, 246, 240, .10); }
+.big-btn.primary { background: var(--accent); color: var(--on-accent); }
+
+/* Workout */
+.wk-title h2 { font-size: 26px; font-weight: 500; }
+.wk-finish { background: var(--accent-soft); }
+.wk-flag { background: var(--surface); padding: 9px 15px; font-size: 13.5px; }
+.wk-flag.on { background: var(--accent); }
+.warmup-chip { border-radius: var(--r-sm); padding: 14px 18px; }
+.ex-meta h3 { font-size: 22px; font-weight: 500; }
+.ex-figure { background: var(--surface); }
+.set.active { border-radius: var(--r-sm); padding: 14px 10px; }
+.set-mark { border: 0; background: rgba(255, 246, 240, .10); }
+.set-mark.ok { background: var(--accent); }
+.set-go { height: 52px; border-radius: 999px; font-size: 15.5px; }
+.stepper { border-radius: 999px; padding: 5px; }
+.stepper .step { width: 40px; height: 40px; border-radius: 50%; }
+.stepper .step:active { background: rgba(255, 246, 240, .12); }
+.ex-swap, .ex-skip, .ex-energy, .ex-resume { background: var(--surface); border-radius: 999px; padding: 11px 16px; min-height: 44px; }
+.ex-energy.on { background: var(--accent-soft); }
+.add-ex-btn { background: var(--surface); border-radius: 999px; min-height: 54px; }
+.editor-add-set { background: var(--surface); border-radius: 999px; }
+.editor-set-del { background: var(--surface-2); border-radius: 50%; }
+.wu-add-btn { border: 0; }
+.seg { background: var(--field); border-radius: 999px; }
+.seg button { border-radius: 999px; min-height: 40px; }
+.note-edit { background: var(--field); }
+.note-card { box-shadow: inset 3px 0 0 var(--accent-line); }
+.picker-option { background: var(--field); border-radius: var(--r-xs); }
+.picker-option:active { background: var(--surface-2); }
+.finish-btn { border-radius: 999px; min-height: 56px; color: var(--on-accent); font-weight: 700; }
+
+/* Timer & Sheets: undurchsichtig, damit Text über bunten Flecken lesbar bleibt */
+.timer-card, .sheet-card, .session-summary-card { background: var(--solid); }
+.timer-card { border-radius: 30px; }
+.timer-display { font-size: 64px; font-weight: 300; }
+.text-btn { border-radius: 999px; min-height: 48px; background: rgba(255, 246, 240, .08); }
+.text-btn.primary { color: var(--on-accent); }
+.overlay::before { background: linear-gradient(to top, rgba(26, 24, 56, .85), rgba(26, 24, 56, 0)); }
+.sheet.visible { background: rgba(14, 12, 34, .55); }
+.session-summary { background: rgba(26, 24, 56, .96); }
+.session-summary-value { font-weight: 300; }
+
+/* Verlauf */
+.calendar-day { border: 0; border-radius: 50%; background: var(--surface); }
+.calendar-day.empty { background: transparent; }
+.calendar-day.today { border: 0; font-weight: 700; color: var(--text); }
+.calendar-day.today::after { content: ""; position: absolute; bottom: 12%; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.calendar-day.has-workout { background: var(--accent); color: var(--on-accent); }
+.calendar-day.has-workout.today::after { background: var(--on-accent); }
+.calendar-day.selected, .calendar-day.has-workout.selected { outline: 0; box-shadow: 0 0 0 2px var(--text); }
+.calendar-detail { background: var(--surface); border-radius: var(--r); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.calendar-month { font-size: 18px; font-weight: 500; }
+
+/* Einstellungen & Statistik */
+.setting-row { background: var(--surface); border-radius: var(--r-sm); min-height: 56px; }
+.switch { background: var(--field); }
+.stats-cell, .stats-card { background: var(--surface); }
+.stats-n { font-weight: 300; font-size: 28px; }
+.stats-picker { background: var(--field); border: 0; border-radius: 999px; }
+.mg-bar { background: var(--field); }
+/* Warm-up-Liste: Zeilen ohne Trennlinien (die runden Ecken bogen die Linie). */
+.warmup-item { border-top: 0; margin-top: 4px; padding: 9px 8px; }
+.warmup-check { border: 0; background: rgba(255, 246, 240, .10); }

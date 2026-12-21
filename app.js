@@ -155,6 +155,12 @@
 
   // Mascot fürs Plan-Badge — nach Reihenfolge A/B/C/D, danach zyklisch.
   const MASCOT_KEYS = ["A", "B", "C", "D"];
+  // Kleine Figur, die Gewichte stemmt („Training läuft") — statt Blink-Punkt.
+  const LIFT_FIGURE = `<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="20" cy="15" r="3.6" fill="currentColor" stroke="none"/>
+    <path d="M20 19v9M20 28l-4.5 8M20 28l4.5 8" stroke="var(--text)" stroke-width="2.4"/>
+    <g class="lift"><path d="M17 21L11 7M23 21l6-14M6 6h28" stroke="var(--text)" stroke-width="2.2"/>
+    <rect x="3" y="2.5" width="4" height="7" rx="1.2" fill="currentColor" stroke="none"/><rect x="33" y="2.5" width="4" height="7" rx="1.2" fill="currentColor" stroke="none"/></g></svg>`;
   function mascotFor(idx) {
     return (typeof MASCOTS !== "undefined" && MASCOTS[MASCOT_KEYS[idx % 4]]) || "";
   }
@@ -268,7 +274,10 @@
     const last = getLastSessionForDay(day);
     if (!last) return "Noch nicht trainiert";
     const date = new Date(last.date);
-    const days = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
+    // Kalendertage statt 24-h-Fenster: gestern Abend ist „gestern", nicht „heute".
+    const now = new Date();
+    const startOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((startOf(now) - startOf(date)) / 86400000);
     if (days === 0) return "Heute trainiert";
     if (days === 1) return "Gestern trainiert";
     if (days < 7) return `Vor ${days} Tagen`;
@@ -430,8 +439,8 @@
             <span class="day-main">
               <span class="day-name">${escapeHtml(PLAN[k].title)}</span>
               <span class="day-muscles">${escapeHtml(dotted(PLAN[k].subtitle))}</span>
+              <span class="day-last">${escapeHtml(formatLastDone(k))}</span>
             </span>
-            <span class="day-last">${escapeHtml(formatLastDone(k))}</span>
             <span class="day-chev">${ICONS.chevR}</span>
           </button>`).join("")}
       </div>`;
@@ -446,15 +455,30 @@
     const w = state.workout;
     if (!w) { host.innerHTML = ""; return; }
     const title = PLAN[w.day] ? PLAN[w.day].title : w.day;
-    const setsDone = w.exercises.reduce((n, ex) => n + (ex.sets || []).filter(s => s.done).length, 0);
-    const when = isStaleWorkout(w)
+    // Fortschritt als Ring: erledigte Übungen (alle Sätze abgehakt) von allen
+    // echten, nicht übersprungenen Übungen.
+    const real = w.exercises.filter(ex => !ex.placeholder && !ex.skipped);
+    const doneEx = real.filter(ex => (ex.sets || []).length && ex.sets.every(s => s.done)).length;
+    const total = real.length;
+    const C = 2 * Math.PI * 32;
+    const off = total ? C * (1 - doneEx / total) : C;
+    const stale = isStaleWorkout(w);
+    const when = stale
       ? `vom ${formatDayLabel(workoutActivityDay(w))}`
       : `seit ${new Date(w.startedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
     host.innerHTML = `
-      <div class="active-card${isStaleWorkout(w) ? " stale" : ""}">
-        <span class="active-ovl"><i class="active-pulse"></i>Training läuft</span>
-        <span class="active-name">${escapeHtml(title)}</span>
-        <span class="active-meta">${escapeHtml(when)} · ${setsDone} ${setsDone === 1 ? "Satz" : "Sätze"}</span>
+      <div class="active-card${stale ? " stale" : ""}">
+        <div class="active-top">
+          <div class="active-info">
+            <span class="active-ovl"><span class="active-fig">${LIFT_FIGURE}</span>${stale ? "Noch offen" : "Training läuft"}</span>
+            <span class="active-name">${escapeHtml(title)}</span>
+            <span class="active-meta">${escapeHtml(when)}</span>
+          </div>
+          <div class="active-ring" role="img" aria-label="${doneEx} von ${total} Übungen erledigt">
+            <svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="32" class="ring-track"/><circle cx="38" cy="38" r="32" class="ring-fill" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 38 38)"/></svg>
+            <span>${doneEx}/${total}</span>
+          </div>
+        </div>
         <span class="active-actions">
           <button class="big-btn primary" id="active-resume">${ICONS.play} Fortsetzen</button>
           <button class="big-btn" id="active-finish">Beenden</button>
@@ -486,28 +510,24 @@
     return formatDayLabel(ymd, { weekday: "short", day: "numeric", month: "numeric" });
   }
 
-  // Schlanke Recap-Leiste: Kennzahlen der zuletzt abgeschlossenen Einheit.
+  // „Diese Woche": Trainings und bewegte Last seit Montag — eine große Zahl pro Kachel.
   function renderRecap() {
     const host = $("#home-recap");
     if (!host) return;
     const history = loadHistory();
     if (!history.length) { host.innerHTML = ""; return; }
-    const last = history[history.length - 1];
-    const dayName = PLAN[last.day] ? PLAN[last.day].title : last.day;
-    let setsDone = 0;
-    const exIds = new Set();
-    for (const ex of last.exercises) {
-      for (const s of ex.sets) if (s.done) { setsDone++; exIds.add(ex.id); }
-    }
-    const cells = [
-      { n: String(setsDone),            l: "Sätze" },
-      { n: String(exIds.size),          l: "Übungen" },
-      { n: formatKg(sessionTonnage(last)), l: "kg bewegt" },
-    ];
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const week = history.filter(sess => new Date(sess.date) >= monday);
+    const kg = week.reduce((sum, sess) => sum + sessionTonnage(sess), 0);
+    const big = kg >= 1000
+      ? { n: (kg / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }), u: "t" }
+      : { n: formatKg(kg), u: "kg" };
     host.innerHTML = `
-      <p class="section-label rest-label-sec">Letztes Training · ${escapeHtml(dayName)}</p>
+      <p class="section-label rest-label-sec">Diese Woche</p>
       <div class="recap">
-        ${cells.map(c => `<div class="recap-cell"><span class="recap-n">${escapeHtml(c.n)}</span><span class="recap-l">${escapeHtml(c.l)}</span></div>`).join("")}
+        <div class="recap-cell"><span class="recap-n">${week.length}</span><span class="recap-l">${week.length === 1 ? "Training" : "Trainings"}</span></div>
+        <div class="recap-cell"><span class="recap-n accent">${escapeHtml(big.n)}<small> ${big.u}</small></span><span class="recap-l">bewegt</span></div>
       </div>`;
   }
 
