@@ -1295,6 +1295,57 @@ const EXERCISES = {
         </g>
       </g>
     </svg>`
+  },
+  // ───── Bulgarian Split Squat mit Rotation & Hip Shift ─────
+  bss_rotation: {
+    name: "Bulgarian Split Squat mit Rotation & Hip Shift",
+    target: "Quads, Gesäß, Adduktoren, Hüfte",
+    notes: "Hinterer Fuß auf der Bank, leicht eingedreht. Kleine Hantelscheibe vor der Brust. Tief absinken, unten den Oberkörper zum vorderen Bein drehen und die Hüfte zur Seite schieben — Dehnung in Adduktoren und Hüfte spüren. Kontrolliert zurück nach oben. Auch gut im Warm-up.",
+    svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Boden -->
+        <line x1="12" y1="92" x2="92" y2="92" stroke="#8B8298" stroke-width="1.2"/>
+        <!-- Bank -->
+        <line x1="66" y1="74" x2="92" y2="74" stroke="#3A3A5C" stroke-width="6"/>
+        <line x1="70" y1="77" x2="70" y2="92" stroke="#8B8298" stroke-width="1.6"/>
+        <line x1="88" y1="77" x2="88" y2="92" stroke="#8B8298" stroke-width="1.6"/>
+        <!-- Vorderes Bein: Fuß fest, Knie beugt -->
+        <line x1="50" y1="54" x2="40" y2="73" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="y1" values="54;66;66;66;54" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="40;34;34;34;40" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          <animate attributeName="y2" values="73;76;76;76;73" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+        </line>
+        <line x1="40" y1="73" x2="32" y2="91" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="40;34;34;34;40" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          <animate attributeName="y1" values="73;76;76;76;73" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+        </line>
+        <!-- Hinteres Bein: Fuß auf der Bank -->
+        <line x1="50" y1="54" x2="60" y2="77" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="y1" values="54;66;66;66;54" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="60;58;58;58;60" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          <animate attributeName="y2" values="77;87;87;87;77" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+        </line>
+        <line x1="60" y1="77" x2="73" y2="71" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="60;58;58;58;60" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          <animate attributeName="y1" values="77;87;87;87;77" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+        </line>
+        <!-- Oberkörper sinkt mit, unten Rotation + Hip Shift -->
+        <g>
+          <animateTransform attributeName="transform" type="translate" values="0 0;0 12;-4 12;0 12;0 0" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          <line x1="50" y1="54" x2="48" y2="32" stroke="#F2E9E4" stroke-width="2.5"/>
+          <circle cx="47" cy="25" r="5" fill="#D89D8E"/>
+          <!-- Arme + Scheibe: drehen unten zum vorderen Bein -->
+          <line x1="48" y1="35" x2="40" y2="42" stroke="#F2E9E4" stroke-width="2.5">
+            <animate attributeName="x2" values="40;40;30;40;40" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+            <animate attributeName="y2" values="42;42;46;42;42" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          </line>
+          <circle cx="38" cy="42" r="4.5" fill="#D89D8E">
+            <animate attributeName="cx" values="38;38;28;38;38" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+            <animate attributeName="cy" values="42;42;46;42;42" keyTimes="0;.3;.5;.7;1" dur="3.2s" repeatCount="indefinite"/>
+          </circle>
+        </g>
+      </g>
+    </svg>`
   }
 };
 
@@ -1382,7 +1433,10 @@ const EXERCISE_META = {
   rear_delt_row:    { equipment: "Kabel",         unilateral: false, muscles: ["Hintere Schulter", "Oberer Rücken", "Rhomboiden", "Trapez"], alternatives: ["face_pulls", "rear_delt_pull"] },
   // Mobilität/Kraft über Kopf. Wdh. werden pro Richtung gezählt (repsPerDirection).
   // Impro: Slot „Schultern", auch „Rumpf".
-  kettlebell_halo:  { equipment: "Kettlebell",    unilateral: false, muscles: ["Schultern", "Rumpf"],             alternatives: [], repsPerDirection: true }
+  kettlebell_halo:  { equipment: "Kettlebell",    unilateral: false, muscles: ["Schultern", "Rumpf"],             alternatives: [], repsPerDirection: true },
+  // Einbeinig mit kleiner Hantelscheibe in der Hand; Gewicht = Scheibe, pro Seite.
+  // Impro: Gruppe „Beine & Po". Steht zusätzlich als Mobility im Warm-up.
+  bss_rotation:     { equipment: "Hantelscheibe", unilateral: true,  muscles: ["Quadrizeps", "Gesäß", "Adduktoren", "Hüfte"], alternatives: ["adduktoren", "hip_thrust"] }
 };
 
 // Metadaten in EXERCISES mergen, mit konservativen Defaults für evtl. fehlende IDs.

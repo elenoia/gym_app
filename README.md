@@ -48,6 +48,7 @@ Versionierte Keys unter `gym.v1.*`:
 
 - `gym.v1.settings` — `{sound, vibration, defaultRest, name}` (`name` optional, nur für die Begrüßung)
 - `gym.v1.customMobility` — eigene Mobility-Übungen `[{id, label}]`
+- `gym.v1.improLast` — letzte Impro-Auswahl `[exerciseId, …]` (Vorschlag beim nächsten Mal)
 - `gym.v1.history`  — Array von Sessions, chronologisch, **ohne Obergrenze**.
   Jede Session: `{id, date, startedAt?, finishedAt?, day, warmup, flags, exercises}`.
   `id` ist der stabile Schlüssel (Bearbeiten/Löschen), `date` der Tag, dem das

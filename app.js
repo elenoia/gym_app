@@ -132,7 +132,8 @@
     calendar: $("#view-calendar"),
     exercise: $("#view-exercise"),
     sessionEditor: $("#view-session-editor"),
-    stats: $("#view-stats")
+    stats: $("#view-stats"),
+    impro: $("#view-impro")
   };
 
   // ─── Inline-Icons (stroke-based, currentColor) ───────
@@ -149,6 +150,7 @@
     info:  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.8" r="0.4" fill="currentColor"/></svg>`,
     play:  `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>`,
     undo:  `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>`,
+    trash: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`,
     // Batterie-Glyph für „Weniger Energie" (leerer Ladestand).
     energy: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2.5"/><line x1="21" y1="10" x2="21" y2="14"/><line x1="5.5" y1="12" x2="8.5" y2="12"/></svg>`,
   };
@@ -612,7 +614,7 @@
   }
 
   // ─── Workout starten ─────────────────────────────────
-  async function startWorkout(dayKey) {
+  async function startWorkout(dayKey, improIds) {
     // Läuft noch ein Training? Nie stillschweigend überschreiben — erst
     // abschließen (mit dem richtigen Tag), verwerfen oder dorthin zurück.
     if (state.workout) {
@@ -620,6 +622,8 @@
       if (result !== "saved" && result !== "discarded") return;
     }
     const day = PLAN[dayKey];
+    // Impro: erst im Baukasten Übungen wählen, der startet dann mit der Auswahl.
+    if (day.impro && !Array.isArray(improIds)) { openImproBuilder(dayKey); return; }
     const lastWeights = loadLastWeights();
     const last = getLastSessionForDay(dayKey);
     const now = Date.now();
@@ -632,17 +636,10 @@
       warmup: defaultWarmup(), // frische Auswahl pro Einheit (nicht klebrig)
       flags: defaultFlags(),   // Periode/Energie/krank — frisch pro Einheit
       impro: !!day.impro,
-      // Impro: leere Region-Slots (Platzhalter), die beim Start gefüllt werden.
+      // Impro: die im Baukasten gewählten Übungen (in Tipp-Reihenfolge).
       // Sonst: feste Plan-Übungen.
       exercises: day.impro
-        ? day.regions.map(r => ({
-            placeholder: true,
-            slotKey: r.key,
-            region: r.label,
-            muscles: r.muscles,
-            spec: { sets: day.sets, repsLow: day.repsLow, repsHigh: day.repsHigh, rest: day.rest },
-            sets: []
-          }))
+        ? improIds.map(id => buildImproExercise(day, id, last, lastWeights))
         : day.exercises.map(ex => buildWorkoutExercise(ex.id, ex, last, lastWeights))
     };
 
@@ -1125,6 +1122,7 @@
               ? `<button class="ex-swap" data-impro-swap="${exIdx}">${ICONS.swap} Wechseln</button>`
               : ((meta.alternatives && meta.alternatives.length) ? `<button class="ex-swap" data-swap-ex="${exIdx}">${ICONS.swap} Tauschen</button>` : "")}
             <button class="ex-skip" data-skip-ex="${exIdx}">${ICONS.skip} Heute auslassen</button>
+            <button class="ex-remove" data-remove-ex="${exIdx}">${ICONS.trash} Entfernen</button>
             <button class="ex-energy${anyFlag(state.workout.flags) ? " on" : ""}" data-energy="${exIdx}" aria-pressed="${state.workout.flags && state.workout.flags.wenigEnergie ? "true" : "false"}">${ICONS.energy} Weniger Energie</button>
           </div>
           <button class="ex-next" data-next-from="${exIdx}">
@@ -1175,6 +1173,13 @@
       const noteInput = card.querySelector(".note-input");
       if (noteInput) {
         const persistNote = (e) => setUserNote(e.target.dataset.noteEx, e.target.value);
+        // Höhe wächst mit dem Text, damit lange Notizen nicht abgeschnitten sind.
+        const fit = () => {
+          if (!noteInput.isConnected || !noteInput.offsetParent) return; // unsichtbar → rows=3 bleibt
+          noteInput.style.height = "auto"; noteInput.style.height = noteInput.scrollHeight + "px";
+        };
+        requestAnimationFrame(fit);
+        noteInput.addEventListener("input", fit);
         noteInput.addEventListener("input", persistNote);
         noteInput.addEventListener("change", persistNote);
       }
@@ -1217,6 +1222,10 @@
         saveActiveSession();
         renderWorkout();
       });
+
+      // Übung ganz aus dieser Einheit entfernen.
+      const removeBtn = card.querySelector(".ex-remove");
+      if (removeBtn) removeBtn.addEventListener("click", () => removeExerciseFromSession(+removeBtn.dataset.removeEx));
 
       // „Als Nächstes"-Vorschau antippen → zum nächsten Deck-Screen wischen.
       const nextBtn = card.querySelector(".ex-next");
@@ -1863,7 +1872,126 @@
     if (chosen) replaceExercise(exI, chosen);
   }
 
-  // ─── Impro-Tag: Region-Slots füllen ──────────────────
+  // ─── Impro-Baukasten ─────────────────────────────────
+  // Muskelgruppen (Chips) filtern die Liste, die Suche geht über alles.
+  // Antippen wählt/abwählt; die Reihenfolge des Antippens ist die Trainings-
+  // Reihenfolge. Die letzte Auswahl ist beim nächsten Mal vorausgewählt.
+  const improState = { dayKey: "I", selected: [], group: "all", query: "" };
+
+  function improGroupsOf(day, id) {
+    const muscles = (EXERCISES[id] && EXERCISES[id].muscles) || [];
+    return day.regions.filter(r => r.muscles.some(m => muscles.includes(m)));
+  }
+  function buildImproExercise(day, id, last, lastWeights) {
+    const spec = { sets: day.sets, repsLow: day.repsLow, repsHigh: day.repsHigh, rest: day.rest };
+    const ex = buildWorkoutExercise(id, spec, last, lastWeights);
+    const g = improGroupsOf(day, id)[0];
+    // Gruppen-Bezug mitführen → „Wechseln" bietet Übungen derselben Gruppe an.
+    if (g) { ex.slotKey = g.key; ex.region = g.label; ex.muscles = g.muscles; }
+    ex.spec = spec;
+    return ex;
+  }
+  function openImproBuilder(dayKey) {
+    const last = loadJSON("improLast", []);
+    improState.dayKey = dayKey;
+    improState.selected = (Array.isArray(last) ? last : []).filter(id => EXERCISES[id]);
+    improState.group = "all";
+    improState.query = "";
+    const q = $("#impro-query"); if (q) q.value = "";
+    renderImproBuilder();
+    showView("impro");
+  }
+  function normSearch(t) {
+    return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+  function renderImproBuilder() {
+    const day = PLAN[improState.dayKey];
+    if (!day) return;
+    const sel = improState.selected;
+    const ids = Object.keys(EXERCISES).sort((a, b) => EXERCISES[a].name.localeCompare(EXERCISES[b].name, "de"));
+    const groups = [...day.regions.map(r => ({ key: r.key, label: r.label, ids: ids.filter(id => improGroupsOf(day, id).some(g => g.key === r.key)) }))];
+    const rest = ids.filter(id => !improGroupsOf(day, id).length);
+    if (rest.length) groups.push({ key: "weitere", label: "Weitere", ids: rest });
+
+    // Chips: „Alle" + Gruppen, mit Anzahl gewählter Übungen.
+    const count = (g) => g.ids.filter(id => sel.includes(id)).length;
+    $("#impro-chips").innerHTML = [{ key: "all", label: "Alle", n: sel.length }, ...groups.map(g => ({ key: g.key, label: g.label, n: count(g) }))]
+      .map(c => `<button class="impro-chip${improState.group === c.key ? " on" : ""}" data-group="${c.key}" aria-pressed="${improState.group === c.key}">${escapeHtml(c.label)}${c.n ? ` <b>${c.n}</b>` : ""}</button>`).join("");
+
+    const q = normSearch(improState.query.trim());
+    const match = (id) => !q || normSearch(`${EXERCISES[id].name} ${EXERCISES[id].target} ${(EXERCISES[id].muscles || []).join(" ")} ${EXERCISES[id].equipment}`).includes(q);
+    // Suche geht über alle Gruppen; ohne Suche filtert der Chip.
+    const shown = groups
+      .filter(g => q || improState.group === "all" || improState.group === g.key)
+      .map(g => ({ ...g, ids: g.ids.filter(match) }))
+      .filter(g => g.ids.length);
+    // Bei „Alle"/Suche jede Übung nur einmal zeigen (in ihrer ersten Gruppe).
+    if (q || improState.group === "all") {
+      const seen = new Set();
+      shown.forEach(g => { g.ids = g.ids.filter(id => !seen.has(id) && seen.add(id)); });
+    }
+    const row = (id) => {
+      const on = sel.includes(id);
+      const ex = EXERCISES[id];
+      return `<button class="impro-pick${on ? " on" : ""}" data-pick="${id}" aria-pressed="${on}">
+          <span class="impro-fig">${ex.svg}</span>
+          <span class="impro-main"><b>${escapeHtml(ex.name)}</b><span>${escapeHtml(ex.target)}</span></span>
+          <span class="impro-check">${on ? `<i>${sel.indexOf(id) + 1}</i>` : ICONS.plus}</span>
+        </button>`;
+    };
+    const list = shown.filter(g => g.ids.length);
+    $("#impro-list").innerHTML = list.length
+      ? list.map(g => `<p class="section-label impro-sec">${escapeHtml(g.label)}</p><div class="impro-group">${g.ids.map(row).join("")}</div>`).join("")
+      : `<p class="picker-empty">Keine Übung gefunden.</p>`;
+
+    const start = $("#impro-start");
+    start.disabled = !sel.length;
+    start.innerHTML = sel.length ? `${ICONS.play} Los geht's · ${sel.length} ${sel.length === 1 ? "Übung" : "Übungen"}` : "Übungen wählen";
+    $("#impro-clear").hidden = !sel.length;
+  }
+  function wireImproBuilder() {
+    $("#impro-chips").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-group]"); if (!b) return;
+      improState.group = b.dataset.group;
+      renderImproBuilder();
+    });
+    $("#impro-list").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pick]"); if (!b) return;
+      const id = b.dataset.pick;
+      const i = improState.selected.indexOf(id);
+      if (i >= 0) improState.selected.splice(i, 1); else improState.selected.push(id);
+      haptic(10);
+      renderImproBuilder();
+    });
+    $("#impro-query").addEventListener("input", (e) => { improState.query = e.target.value; renderImproBuilder(); });
+    $("#impro-clear").addEventListener("click", () => { improState.selected = []; renderImproBuilder(); });
+    $("#back-from-impro").addEventListener("click", () => showView("home"));
+    $("#impro-start").addEventListener("click", () => {
+      const ids = improState.selected.filter(id => EXERCISES[id]);
+      if (!ids.length) return;
+      saveJSON("improLast", ids);
+      startWorkout(improState.dayKey, ids);
+    });
+  }
+
+  // Übung aus der laufenden Einheit entfernen (nur diese Einheit). Mit bereits
+  // abgehakten Sätzen erst nachfragen — die gingen sonst verloren.
+  async function removeExerciseFromSession(exI) {
+    const ex = state.workout && state.workout.exercises[exI];
+    if (!ex) return;
+    const done = (ex.sets || []).filter(s => s.done).length;
+    const name = EXERCISES[ex.id] ? EXERCISES[ex.id].name : (ex.region || "Übung");
+    if (done) {
+      const ok = await confirmSheet({ title: `${name} entfernen?`, message: `${done} ${done === 1 ? "abgehakter Satz geht" : "abgehakte Sätze gehen"} dabei verloren.`, confirmLabel: "Entfernen", danger: true });
+      if (!ok) return;
+    }
+    state.workout.exercises.splice(exI, 1);
+    touchWorkout();
+    saveActiveSession();
+    renderWorkout();
+  }
+
+  // ─── Impro-Tag: Region-Slots füllen (ältere, noch offene Einheiten) ─
   // Öffnet einen nach Muskelgruppe gefilterten Picker für den Slot an exIdx.
   // Bereits in anderen Slots gewählte Übungen werden ausgeblendet (keine Dopplung).
   async function chooseImproExercise(exIdx) {
@@ -2813,6 +2941,7 @@
     // Statistik
     $("#open-stats").addEventListener("click", () => { renderStats(); showView("stats"); });
     $("#back-from-stats").addEventListener("click", () => showView("home"));
+    wireImproBuilder();
 
     // Training manuell eintragen (Datum = aktuell gewählter Tag, sonst heute)
     $("#cal-add").addEventListener("click", () => {

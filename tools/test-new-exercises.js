@@ -47,18 +47,17 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
     assert(pool.schultern.includes("kettlebell_halo") && pool.rumpf.includes("kettlebell_halo"), "Halo in Impro „Schultern“ + „Rumpf“");
     assert(!pool.brust.includes("rear_delt_row") && !pool.beine_po.includes("kettlebell_halo"), "nicht in fremden Regionen");
 
-    // ── Impro-Session: Schultern-Slot → Rear Delt Row, Rumpf-Slot → Halo ──
-    async function improSession(rowW, haloW) {
+    // ── Impro-Session: im Baukasten Rear Delt Row + Halo wählen ──
+    async function improBuild(names) {
       await page.click('[data-day="I"]');
-      await page.waitForSelector(".impro-choose");
-      const pick = async (region, name) => {
-        await page.locator(`.impro-choose[aria-label^="${region}"]`).click();
-        await page.waitForSelector("#picker.visible");
-        await page.locator("#picker-list .picker-option", { hasText: name }).first().click();
-        await page.waitForTimeout(150);
-      };
-      await pick("Schultern", "Rear Delt Row");
-      await pick("Rumpf", "Kettlebell Halo");
+      await page.waitForSelector("#view-impro.active");
+      if (await page.locator("#impro-clear").isVisible()) await page.click("#impro-clear");
+      for (const name of names) await page.locator(".impro-pick", { hasText: name }).first().click();
+      await page.click("#impro-start");
+      await page.waitForSelector("#view-workout.active");
+    }
+    async function improSession(rowW, haloW) {
+      await improBuild(["Rear Delt Row", "Kettlebell Halo"]);
       for (const [id, w] of [["rear_delt_row", rowW], ["kettlebell_halo", haloW]]) {
         const ex = page.locator(`.ex-card[data-ex-id="${id}"]`);
         if (id === "kettlebell_halo") {
@@ -107,12 +106,14 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
 
     // ── Drittes Training: Vorbelegung + „Letztes Mal“ aus neuer Historie ──
     await page.click('[data-day="I"]');
-    await page.locator('.impro-choose[aria-label^="Rücken"]').click();
-    await page.waitForSelector("#picker.visible");
-    const rueckenOpts = await page.locator(".picker-option-label").allTextContents();
-    assert(rueckenOpts.some(t => /Rear Delt Row/.test(t)), "Impro-Picker „Rücken“ zeigt Rear Delt Row");
-    await page.locator("#picker-list .picker-option", { hasText: "Rear Delt Row" }).first().click();
-    await page.waitForTimeout(150);
+    await page.waitForSelector("#view-impro.active");
+    await page.locator('.impro-chip[data-group="ruecken"]').click();
+    const rueckenOpts = await page.locator(".impro-pick .impro-main b").allTextContents();
+    assert(rueckenOpts.some(t => /Rear Delt Row/.test(t)), "Impro-Gruppe „Rücken“ zeigt Rear Delt Row");
+    await page.click("#impro-clear");
+    await page.locator(".impro-pick", { hasText: "Rear Delt Row" }).first().click();
+    await page.click("#impro-start");
+    await page.waitForSelector("#view-workout.active");
     const pre = await page.locator('.ex-card[data-ex-id="rear_delt_row"] .set.active .val-input[data-field="weight"]').inputValue();
     assert(pre === "17.5", `Gewicht mit letztem Wert vorbelegt (${pre})`);
     await page.locator('.ex-card[data-ex-id="rear_delt_row"] .ex-head').click();

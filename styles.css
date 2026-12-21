@@ -1337,3 +1337,45 @@ button, .today-card, .day-card, .recap, .warmup-chip, .ex-figure, .detail-hero, 
 /* Warm-up-Liste: Zeilen ohne Trennlinien (die runden Ecken bogen die Linie). */
 .warmup-item { border-top: 0; margin-top: 4px; padding: 9px 8px; }
 .warmup-check { border: 0; background: rgba(255, 246, 240, .10); }
+
+/* ── Impro-Baukasten ── */
+#view-impro { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); }
+.impro-search { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px; margin-bottom: 12px;
+  border-radius: 999px; background: var(--surface); color: var(--muted);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.impro-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font-size: 16px; }
+.impro-search input::placeholder { color: var(--muted); }
+.impro-search:focus-within { box-shadow: 0 0 0 2px var(--accent-line); }
+.impro-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -18px 6px; padding-left: 18px; padding-right: 18px;
+  scrollbar-width: none; }
+.impro-chips::-webkit-scrollbar { display: none; }
+.impro-chip { flex: 0 0 auto; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--surface);
+  color: var(--dim); font-size: 14.5px; font-weight: 500; white-space: nowrap; }
+.impro-chip b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; padding: 0 5px;
+  border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
+.impro-chip.on { background: var(--accent); color: var(--on-accent); }
+.impro-chip.on b { background: rgba(58, 15, 26, .16); color: var(--on-accent); }
+.impro-sec { margin-top: 18px; }
+.impro-group { display: flex; flex-direction: column; gap: 8px; }
+.impro-pick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 14px 10px 10px;
+  border-radius: 22px; background: var(--surface); text-align: left; transition: transform .12s, background .12s;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.impro-pick:active { transform: scale(0.985); }
+.impro-pick.on { background: rgba(255, 150, 171, .20); }
+.impro-fig { width: 52px; height: 52px; flex: 0 0 auto; border-radius: 16px; background: var(--field); padding: 5px; overflow: hidden; }
+.impro-fig svg { width: 100%; height: 100%; display: block; }
+.impro-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.impro-main b { font-size: 16.5px; font-weight: 500; line-height: 1.25; }
+.impro-main span { font-size: 13px; color: var(--dim); }
+.impro-check { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 246, 240, .10); color: var(--dim); }
+.impro-check svg { width: 18px; height: 18px; }
+.impro-pick.on .impro-check { background: var(--accent); color: var(--on-accent); }
+.impro-check i { font-style: normal; font-size: 15px; font-weight: 700; }
+.impro-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 14px 18px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  background: linear-gradient(to top, rgba(26, 24, 56, .96) 55%, rgba(26, 24, 56, 0)); }
+.impro-bar .big-btn { max-width: 564px; margin: 0 auto; display: flex; }
+.impro-bar .big-btn:disabled { background: rgba(255, 246, 240, .10); color: var(--muted); }
+.ex-remove { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 11px 16px; border-radius: 999px;
+  background: var(--surface); color: var(--dim); font-size: 13px; }
+.ex-remove:active { color: var(--danger); }

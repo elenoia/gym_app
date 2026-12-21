@@ -27,7 +27,8 @@ const MOBILITY_ITEMS = [
   { id: "thread_needle",     label: "Thread the Needle",           dose: "8 pro Seite" },
   { id: "arm_circles",       label: "Armkreisen",                  dose: "15 pro Richtung" },
   { id: "dead_bug",          label: "Dead Bug",                    dose: "10 pro Seite" },
-  { id: "bird_dog",          label: "Bird Dog",                    dose: "8 pro Seite" }
+  { id: "bird_dog",          label: "Bird Dog",                    dose: "8 pro Seite" },
+  { id: "bss_rotation",      label: "Bulgarian Split Squat mit Rotation & Hip Shift", dose: "5 pro Seite" }
 ];
 
 const PLAN = {
@@ -56,13 +57,13 @@ const PLAN = {
       { id: "trizeps_kabel",    sets: 2, repsLow: 10, repsHigh: 12, rest: 60  }
     ]
   },
-  // Impro-Tag: keine festen Übungen, sondern Region-Slots. Beim Start wird pro
-  // Slot eine Übung aus dem Repertoire gewählt, gefiltert auf die passenden
-  // Muskelgruppen (muscles-Metadaten). Frisch pro Session, nicht klebrig.
+  // Impro-Tag: keine festen Übungen. Vor dem Start werden im Baukasten Übungen
+  // gewählt; `regions` sind die Muskelgruppen-Chips (Filter über muscles-Metadaten).
+  // Die letzte Auswahl wird als Vorschlag gemerkt (Key improLast).
   // `sets`/`repsLow`/`repsHigh`/`rest` sind die Defaults für jede gewählte Übung.
   I: {
     title: "Impro",
-    subtitle: "Frei nach Region",
+    subtitle: "Nach Muskelgruppen",
     impro: true,
     sets: 3, repsLow: 10, repsHigh: 12, rest: 90,
     regions: [
