@@ -909,6 +909,26 @@
     });
   }
 
+  // Ein Schalter im Trainingskopf (statt pro Übung): toggelt `wenigEnergie`
+  // für die ganze Einheit. Die Übungskarten zeigen nur noch den Hinweis.
+  function renderEnergyToggle() {
+    const btn = $("#wk-energy");
+    if (!btn || !state.workout) return;
+    const on = !!(state.workout.flags && state.workout.flags.wenigEnergie);
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.innerHTML = ICONS.energy;
+  }
+  function toggleEnergy() {
+    if (!state.workout) return;
+    const f = state.workout.flags || (state.workout.flags = defaultFlags());
+    f.wenigEnergie = !f.wenigEnergie;
+    applyEnergyAdjustment();
+    haptic(12);
+    saveActiveSession();
+    renderWorkout();
+  }
+
   // Bestes „letztes Mal" einer Übung (für den Overload-Hinweis).
   //   • Zeit-Übung  → längste zuletzt gehaltene Dauer  → { duration }
   //   • invertiert  → NIEDRIGSTES Gegengewicht (beste Leistung) → { w, r }
@@ -1070,6 +1090,7 @@
     updateProgress();
     renderWarmup();
     renderFlags();
+    renderEnergyToggle();
 
     const list = $("#exercise-list");
     list.innerHTML = "";
@@ -1144,6 +1165,7 @@
         <div class="ex-body">
           ${ex.unilateral ? segHTML(ex, exIdx) : ""}
           ${ob ? `<div class="oh-hint">${ICONS.trend} Letztes Mal <b>${escapeHtml(formatLastBest(ex, ob))}</b></div>` : ""}
+          ${anyFlag(state.workout.flags) ? `<div class="oh-hint energy-hint">${ICONS.energy} Heute −15 % · ${escapeHtml(activeFlagKeys(state.workout.flags).map(flagLabel).join(", "))}</div>` : ""}
           <div class="set-stack">
             ${ex.sets.map((set, sIdx) => setRowHTML(ex, set, exIdx, sIdx, activeIdx)).join("")}
           </div>
@@ -1154,7 +1176,6 @@
               : ((meta.alternatives && meta.alternatives.length) ? `<button class="ex-swap" data-swap-ex="${exIdx}">${ICONS.swap} Tauschen</button>` : "")}
             <button class="ex-skip" data-skip-ex="${exIdx}">${ICONS.skip} Heute auslassen</button>
             <button class="ex-remove" data-remove-ex="${exIdx}">${ICONS.trash} Entfernen</button>
-            <button class="ex-energy${anyFlag(state.workout.flags) ? " on" : ""}" data-energy="${exIdx}" aria-pressed="${state.workout.flags && state.workout.flags.wenigEnergie ? "true" : "false"}">${ICONS.energy} Weniger Energie</button>
           </div>
           <button class="ex-next" data-next-from="${exIdx}">
             <span class="ex-next-ovl">Als Nächstes</span>
@@ -1221,20 +1242,6 @@
           state.workout.exercises[exIdx].split = b.dataset.split === "1";
           renderWorkout();
         });
-      });
-
-      // „Weniger Energie": einziger Aktions-Button pro Übung. Wiederverwendung
-      // der bestehenden Gewicht-reduzieren-Logik — toggelt den Session-Marker
-      // `wenigEnergie` und lässt applyEnergyAdjustment() die offenen Sätze
-      // anpassen (session-weit, wie der Flag-Button). Keine neue Logik.
-      const energyBtn = card.querySelector(".ex-energy");
-      if (energyBtn) energyBtn.addEventListener("click", () => {
-        const f = state.workout.flags || (state.workout.flags = defaultFlags());
-        f.wenigEnergie = !f.wenigEnergie;
-        applyEnergyAdjustment();
-        haptic(12);
-        saveActiveSession();
-        renderWorkout();
       });
 
       // Übung gegen Alternative tauschen (bzw. bei Impro: Region neu wählen).
@@ -2971,6 +2978,7 @@
 
     // Beenden: dezenter Kopf-Button (immer sichtbar) + großer Button am Ende.
     $("#wk-finish").addEventListener("click", () => promptFinish({ reason: "finish" }));
+    $("#wk-energy").addEventListener("click", toggleEnergy);
     $("#finish-workout").addEventListener("click", () => promptFinish({ reason: "finish" }));
 
     $("#open-settings").addEventListener("click", () => {

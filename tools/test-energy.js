@@ -1,0 +1,34 @@
+// Energie-Schalter: einmal im Trainingskopf, wirkt auf alle offenen Sätze.
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errs = []; p.on("pageerror", e => errs.push(e.message));
+  await p.goto("http://localhost:8765/");
+  await p.evaluate(() => { localStorage.setItem("gym.v1.lastWeights", JSON.stringify({ beinpresse: 100 })); });
+  await p.reload();
+  await p.click('[data-day="A"]');
+  await p.waitForSelector("#view-workout.active, #view-workout:not([hidden])");
+  const fail = m => { console.error("FAIL", m); process.exit(1); };
+  if (await p.locator(".ex-energy").count()) fail("Pro-Übung-Button noch da");
+  if (await p.locator(".energy-hint").count()) fail("Hinweis ohne Marker");
+  const before = await p.evaluate(() => JSON.parse(localStorage.getItem("gym.v1.activeSession") || "null"));
+  await p.click("#wk-energy");
+  if ((await p.getAttribute("#wk-energy", "aria-pressed")) !== "true") fail("nicht an");
+  const hints = await p.locator(".energy-hint").count();
+  const cards = await p.locator(".ex-card:not(.skipped)").count();
+  if (hints !== cards || cards === 0) fail(`Hinweise ${hints} vs Karten ${cards}`);
+  const s = await p.evaluate(() => JSON.parse(localStorage.getItem("gym.v1.activeSession")));
+  if (!s.flags.wenigEnergie) fail("Flag nicht gespeichert");
+  const changed = s.exercises.some(ex => ex.sets.some(x => x.weightBase !== "" && x.weightBase != null && x.weight !== x.weightBase));
+  if (!changed) fail("kein Gewicht reduziert");
+  await p.click("#wk-energy");
+  if (await p.locator(".energy-hint").count()) fail("Hinweis bleibt nach Aus");
+  const s2 = await p.evaluate(() => JSON.parse(localStorage.getItem("gym.v1.activeSession")));
+  if (s2.exercises.some(ex => ex.sets.some(x => !x.done && !x.manual && x.weightBase !== "" && x.weightBase != null && x.weight !== x.weightBase))) fail("nicht zurückgesetzt");
+  if (errs.length) fail(errs.join("; "));
+  await p.click("#wk-energy");
+  await p.screenshot({ path: "/private/tmp/claude-501/s/150718066612/scratchpad/shots/energy.png" });
+  console.log("ok test-energy"); await b.close();
+})();

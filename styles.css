@@ -1505,3 +1505,12 @@ body::before { display: none; }
   margin: 0 12px 14px; border-radius: 999px; background: rgba(255, 255, 255, .10); color: var(--text); font-size: 15px; font-weight: 600; }
 .impro-next svg { width: 18px; height: 18px; }
 .impro-hits { margin-top: 4px; }
+
+/* Energie-Schalter im Trainingskopf (einmal fürs ganze Training) */
+.wk-energy { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--surface-2); color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.wk-energy svg { width: 18px; height: 18px; }
+.wk-energy.on { background: var(--accent); color: var(--on-accent); }
+.wk-energy:active { transform: scale(0.96); }
+.energy-hint { color: var(--accent); }
