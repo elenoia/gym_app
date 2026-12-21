@@ -704,6 +704,7 @@
     return Number.isFinite(v) ? v.toLocaleString("de-DE") : "";
   }
 
+  let mobilityOpen = false; // Mobility-Liste ausgeklappt? (nur Anzeige, nicht gespeichert)
   function renderWarmup() {
     const wu = state.workout.warmup = normalizeWarmup(state.workout.warmup);
     const content = $("#warmup-content");
@@ -723,7 +724,11 @@
           <span class="cardio-input"><input class="val-input" type="text" inputmode="numeric" autocomplete="off" data-cardio="minutes" value="${val(c.minutes)}"/><i>min</i></span>
         </label>
       </div>` : `<p class="wu-hint">Gerät antippen, um Cardio einzutragen.</p>`;
-    const items = allMobility().map(m => {
+    // Mobility-Liste ist eingeklappt (sonst sehr lang); zu sehen sind dann nur
+    // die gewählten Übungen. Antippen der Überschrift klappt alles aus.
+    const mobList = allMobility();
+    const picked = mobList.filter(m => wu.mobility.includes(m.id)).length;
+    const items = mobList.filter(m => mobilityOpen || wu.mobility.includes(m.id)).map(m => {
       const on = wu.mobility.includes(m.id);
       return `<div class="warmup-item${on ? " done" : ""}" data-mob="${escapeHtml(m.id)}" role="button" aria-pressed="${on}">
         <span class="warmup-check${on ? " done" : ""}" aria-hidden="true">
@@ -737,12 +742,20 @@
       <p class="wu-sec">Cardio <em>optional</em></p>
       ${cardioSeg}
       <div class="cardio-form">${cardioFields}</div>
-      <p class="wu-sec">Mobility <em>optional</em></p>
+      <button class="wu-sec wu-mob-toggle${mobilityOpen ? " open" : ""}" aria-expanded="${mobilityOpen}">
+        <span>Mobility <em>${picked ? `${picked} gewählt` : "optional"}</em></span>
+        <span class="wu-mob-more">${mobilityOpen ? "Einklappen" : `Alle ${mobList.length} zeigen`} ${ICONS.chevD}</span>
+      </button>
       <div class="wu-list">${items}</div>
-      <form class="wu-add" autocomplete="off">
+      ${mobilityOpen ? `<form class="wu-add" autocomplete="off">
         <input type="text" id="wu-add-input" maxlength="60" placeholder="Eigene Übung, z. B. Schulterkreisen" aria-label="Eigene Mobility-Übung" />
         <button type="submit" class="wu-add-btn" aria-label="Eigene Übung hinzufügen">${ICONS.plus}</button>
-      </form>`;
+      </form>` : ""}`;
+
+    content.querySelector(".wu-mob-toggle").addEventListener("click", () => {
+      mobilityOpen = !mobilityOpen;
+      renderWarmup();
+    });
 
     // Cardio-Gerät: antippen wählt, erneut antippen hebt die Auswahl auf.
     content.querySelectorAll(".wu-cardio button").forEach(b => b.addEventListener("click", () => {
@@ -787,7 +800,8 @@
       renderWarmup();
     }));
     // Eigene Übung hinzufügen → dauerhaft gespeichert und gleich abgehakt.
-    content.querySelector(".wu-add").addEventListener("submit", (e) => {
+    const addForm = content.querySelector(".wu-add");
+    if (addForm) addForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const input = $("#wu-add-input");
       const label = input.value.trim().replace(/\s+/g, " ").slice(0, 60);

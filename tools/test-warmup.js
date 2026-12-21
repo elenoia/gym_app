@@ -60,7 +60,10 @@ const daysAgo = (n, h = 18) => { const d = new Date(); d.setDate(d.getDate() - n
     assert(await page.$$eval(".wu-cardio button.on", els => els.length) === 0, "kein Cardio vorausgewählt");
     assert(await page.$$eval(".wu-cardio button", els => els.map(e => e.textContent.trim()).join("|")) === "Crossover|Laufband|Rudern", "Cardio-Optionen Crossover/Laufband/Rudern");
     assert(await page.$$eval(".warmup-item.done", els => els.length) === 0, "keine Mobility vorausgewählt");
-    assert(await page.$$eval(".warmup-item", els => els.length) >= 13, "erweiterte Mobility-Liste");
+    assert(await page.$$eval(".warmup-item", els => els.length) === 0, "Mobility-Liste anfangs eingeklappt");
+    await page.click(".wu-mob-toggle");
+    assert(await page.$$eval(".warmup-item", els => els.length) >= 13, "erweiterte Mobility-Liste (ausgeklappt)");
+    assert(await page.$$eval('.warmup-item[data-mob="bss_rotation"]', els => els.length) === 0, "Split Squat nicht in Mobility");
     assert((await page.textContent("#warmup-meta")).trim() === "optional", "Banner: optional");
 
     console.log("3. Crossover eintragen");
@@ -112,6 +115,7 @@ const daysAgo = (n, h = 18) => { const d = new Date(); d.setDate(d.getDate() - n
     await page.waitForSelector("#view-workout.active");
     assert(await page.$$eval(".warmup-item.done", els => els.length) === 0, "nichts abgehakt");
     assert(await page.$$eval(".wu-cardio button.on", els => els.length) === 0, "kein Cardio");
+    if (!(await page.$(".wu-mob-toggle.open"))) await page.click(".wu-mob-toggle");
     assert((await page.textContent(".wu-list")).includes("Schulter-Rollen"), "eigene Übung in der Liste");
 
     console.log("7. Alte aktive Session (altes Warm-up-Format)");

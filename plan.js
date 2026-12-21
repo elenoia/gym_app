@@ -27,8 +27,7 @@ const MOBILITY_ITEMS = [
   { id: "thread_needle",     label: "Thread the Needle",           dose: "8 pro Seite" },
   { id: "arm_circles",       label: "Armkreisen",                  dose: "15 pro Richtung" },
   { id: "dead_bug",          label: "Dead Bug",                    dose: "10 pro Seite" },
-  { id: "bird_dog",          label: "Bird Dog",                    dose: "8 pro Seite" },
-  { id: "bss_rotation",      label: "Bulgarian Split Squat mit Rotation & Hip Shift", dose: "5 pro Seite" }
+  { id: "bird_dog",          label: "Bird Dog",                    dose: "8 pro Seite" }
 ];
 
 const PLAN = {

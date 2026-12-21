@@ -1440,3 +1440,47 @@ button, .today-card, .day-card, .recap, .warmup-chip, .ex-figure, .detail-hero, 
 .view.view-workout { padding: 0; }
 .stepper .step { width: 36px; height: 36px; }
 .set.active { padding: 14px 12px; }
+
+/* ── Wie im Entwurf „Bunt · Nacht" (Canvas) ──
+   Hintergrund: vier kräftige Kreise (80 %), 70px weichgezeichnet; Karten 45 %
+   durchsichtig mit Weichzeichner, damit die Farben durchscheinen. */
+body::before { display: none; }
+.bg-blobs { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--bg); }
+.bg-blobs i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .8; transform: translateZ(0); }
+.bg-blobs i:nth-child(1) { width: 300px; height: 300px; left: -110px; top: 60px;  background: #FF6FA0; }  /* Pink, oben links */
+.bg-blobs i:nth-child(2) { width: 240px; height: 240px; right: -90px; top: -40px; background: #3D6BFF; }  /* Blau, oben rechts */
+.bg-blobs i:nth-child(3) { width: 280px; height: 280px; right: -120px; top: 330px; background: #7B5CFF; } /* Violett, rechts Mitte */
+.bg-blobs i:nth-child(4) { width: 340px; height: 340px; left: -60px; top: 720px; background: #FF9F6B; }  /* Orange, unten links */
+
+:root {
+  --surface: rgba(30, 26, 64, 0.45);
+  --surface-2: rgba(255, 255, 255, 0.14);
+}
+.today-card, .day-card, .recap-cell, .active-card, .iconbtn, .calendar-detail, .impro-pick, .impro-search,
+.warmup-chip, .setting-row, .stats-card, .stats-cell, .ex-swap, .ex-skip, .ex-energy, .ex-remove, .wk-flag {
+  -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%);
+}
+.active-card { background: rgba(30, 26, 64, 0.55); }
+.big-btn { background: rgba(255, 255, 255, 0.14); }
+
+/* Mehr Abstand zwischen den Blöcken */
+.view { padding-top: 36px; }
+.home-head { padding-bottom: 34px; }
+.active-card { margin-bottom: 40px; }
+.section-label { margin-bottom: 16px; }
+.rest-label-sec { margin-top: 44px; }
+.day-list, .recap, .impro-group { gap: 16px; }
+.today-card { padding: 24px; gap: 22px; }
+.day-card { padding: 18px 20px; }
+.recap-cell { padding: 22px; gap: 8px; }
+.active-card { padding: 24px; gap: 22px; }
+.impro-sec { margin-top: 30px; }
+.settings-list { gap: 10px; }
+
+/* Mobility ein-/ausklappbar */
+.wu-mob-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  min-height: 48px; margin-top: 18px; padding: 0 4px; text-align: left; }
+.wu-mob-more { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600;
+  letter-spacing: 0; text-transform: none; color: var(--accent); }
+.wu-mob-more svg { width: 16px; height: 16px; transition: transform .2s; }
+.wu-mob-toggle.open .wu-mob-more svg { transform: rotate(180deg); }

@@ -1300,7 +1300,7 @@ const EXERCISES = {
   bss_rotation: {
     name: "Bulgarian Split Squat mit Rotation & Hip Shift",
     target: "Quads, Gesäß, Adduktoren, Hüfte",
-    notes: "Hinterer Fuß auf der Bank, leicht eingedreht. Kleine Hantelscheibe vor der Brust. Tief absinken, unten den Oberkörper zum vorderen Bein drehen und die Hüfte zur Seite schieben — Dehnung in Adduktoren und Hüfte spüren. Kontrolliert zurück nach oben. Auch gut im Warm-up.",
+    notes: "Hinterer Fuß auf der Bank, leicht eingedreht. Kleine Hantelscheibe vor der Brust. Tief absinken, unten den Oberkörper zum vorderen Bein drehen und die Hüfte zur Seite schieben — Dehnung in Adduktoren und Hüfte spüren. Kontrolliert zurück nach oben.",
     svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
       <g fill="none" stroke-linecap="round" stroke-linejoin="round">
         <!-- Boden -->
@@ -1435,7 +1435,7 @@ const EXERCISE_META = {
   // Impro: Slot „Schultern", auch „Rumpf".
   kettlebell_halo:  { equipment: "Kettlebell",    unilateral: false, muscles: ["Schultern", "Rumpf"],             alternatives: [], repsPerDirection: true },
   // Einbeinig mit kleiner Hantelscheibe in der Hand; Gewicht = Scheibe, pro Seite.
-  // Impro: Gruppe „Beine & Po". Steht zusätzlich als Mobility im Warm-up.
+  // Impro: Gruppe „Beine & Po". Trainingsübung, bewusst NICHT im Warm-up.
   bss_rotation:     { equipment: "Hantelscheibe", unilateral: true,  muscles: ["Quadrizeps", "Gesäß", "Adduktoren", "Hüfte"], alternatives: ["adduktoren", "hip_thrust"] }
 };
 

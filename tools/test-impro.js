@@ -23,7 +23,7 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   const meta = await page.evaluate(() => ({ e: EXERCISES.bss_rotation, mob: MOBILITY_ITEMS.some(m => m.id === "bss_rotation") }));
   assert(meta.e && meta.e.unilateral && meta.e.metric === "weight", "Split Squat: einseitig, mit Gewicht");
   assert(["Quadrizeps", "Gesäß", "Adduktoren", "Hüfte"].every(m => meta.e.muscles.includes(m)), "Split Squat: Muskelgruppen");
-  assert(meta.mob, "Split Squat auch in der Mobility-Liste");
+  assert(!meta.mob, "Split Squat NICHT in der Mobility-Liste");
 
   // ── Baukasten öffnen ──
   await page.click('[data-day="I"]');
@@ -111,11 +111,6 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   assert(pre.length === 3 && pre.some(t => /Bulgarian/.test(t)), `letzte Auswahl vorausgewählt (${pre.join(", ")})`);
   await page.click("#back-from-impro");
   await page.waitForSelector("#view-home.active");
-
-  // ── Warm-up zeigt den Split Squat als Mobility ──
-  await page.click('[data-day="A"]');
-  await page.waitForSelector("#view-workout.active");
-  assert(await page.locator('.warmup-item[data-mob="bss_rotation"]').count() === 1, "Mobility-Liste enthält den Split Squat");
 
   // ── Alte offene Impro-Einheit mit Platzhaltern läuft weiter ──
   await page.evaluate(() => {
