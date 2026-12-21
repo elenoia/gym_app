@@ -656,8 +656,14 @@
 
     saveActiveSession(); // überschreibt evtl. alte aktive Session → neue Einheit startet leer
     renderWorkout();
-    const deck = $("#workout-deck"); if (deck) deck.scrollLeft = 0; // beim Warm-up starten
     showView("workout");
+    // Beim Warm-up starten. Erst NACH showView: solange der Screen ausgeblendet
+    // ist, greift scrollLeft nicht — sonst bleibt die Position vom letzten Training.
+    const deck = $("#workout-deck");
+    if (deck) {
+      deck.scrollLeft = 0;
+      requestAnimationFrame(() => { deck.scrollLeft = 0; updateActiveDot(); });
+    }
   }
 
   // ─── Warm-up: Cardio und/oder Mobility (beides optional) ─
@@ -1901,7 +1907,7 @@
   // Muskelgruppen (Chips) filtern die Liste, die Suche geht über alles.
   // Antippen wählt/abwählt; die Reihenfolge des Antippens ist die Trainings-
   // Reihenfolge. Die letzte Auswahl ist beim nächsten Mal vorausgewählt.
-  const improState = { dayKey: "I", selected: [], group: "all", query: "" };
+  const improState = { dayKey: "I", selected: [], open: null, query: "" };
 
   function improGroupsOf(day, id) {
     const muscles = (EXERCISES[id] && EXERCISES[id].muscles) || [];
@@ -1920,7 +1926,8 @@
     const last = loadJSON("improLast", []);
     improState.dayKey = dayKey;
     improState.selected = (Array.isArray(last) ? last : []).filter(id => EXERCISES[id]);
-    improState.group = "all";
+    // Erste Region offen — von dort aus geht man die Regionen durch.
+    improState.open = (PLAN[dayKey] && PLAN[dayKey].regions[0]) ? PLAN[dayKey].regions[0].key : null;
     improState.query = "";
     const q = $("#impro-query"); if (q) q.value = "";
     renderImproBuilder();
@@ -1929,32 +1936,20 @@
   function normSearch(t) {
     return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
+  // Gruppen für den Baukasten: Regionen aus dem Plan + „Weitere" (z. B. Arme).
+  function improGroups(day) {
+    const ids = Object.keys(EXERCISES).sort((a, b) => EXERCISES[a].name.localeCompare(EXERCISES[b].name, "de"));
+    const groups = day.regions.map(r => ({ key: r.key, label: r.label,
+      ids: ids.filter(id => improGroupsOf(day, id).some(g => g.key === r.key)) }));
+    const rest = ids.filter(id => !improGroupsOf(day, id).length);
+    if (rest.length) groups.push({ key: "weitere", label: "Weitere", ids: rest });
+    return groups;
+  }
   function renderImproBuilder() {
     const day = PLAN[improState.dayKey];
     if (!day) return;
     const sel = improState.selected;
-    const ids = Object.keys(EXERCISES).sort((a, b) => EXERCISES[a].name.localeCompare(EXERCISES[b].name, "de"));
-    const groups = [...day.regions.map(r => ({ key: r.key, label: r.label, ids: ids.filter(id => improGroupsOf(day, id).some(g => g.key === r.key)) }))];
-    const rest = ids.filter(id => !improGroupsOf(day, id).length);
-    if (rest.length) groups.push({ key: "weitere", label: "Weitere", ids: rest });
-
-    // Chips: „Alle" + Gruppen, mit Anzahl gewählter Übungen.
-    const count = (g) => g.ids.filter(id => sel.includes(id)).length;
-    $("#impro-chips").innerHTML = [{ key: "all", label: "Alle", n: sel.length }, ...groups.map(g => ({ key: g.key, label: g.label, n: count(g) }))]
-      .map(c => `<button class="impro-chip${improState.group === c.key ? " on" : ""}" data-group="${c.key}" aria-pressed="${improState.group === c.key}">${escapeHtml(c.label)}${c.n ? ` <b>${c.n}</b>` : ""}</button>`).join("");
-
-    const q = normSearch(improState.query.trim());
-    const match = (id) => !q || normSearch(`${EXERCISES[id].name} ${EXERCISES[id].target} ${(EXERCISES[id].muscles || []).join(" ")} ${EXERCISES[id].equipment}`).includes(q);
-    // Suche geht über alle Gruppen; ohne Suche filtert der Chip.
-    const shown = groups
-      .filter(g => q || improState.group === "all" || improState.group === g.key)
-      .map(g => ({ ...g, ids: g.ids.filter(match) }))
-      .filter(g => g.ids.length);
-    // Bei „Alle"/Suche jede Übung nur einmal zeigen (in ihrer ersten Gruppe).
-    if (q || improState.group === "all") {
-      const seen = new Set();
-      shown.forEach(g => { g.ids = g.ids.filter(id => !seen.has(id) && seen.add(id)); });
-    }
+    const groups = improGroups(day);
     const row = (id) => {
       const on = sel.includes(id);
       const ex = EXERCISES[id];
@@ -1964,10 +1959,37 @@
           <span class="impro-check">${on ? `<i>${sel.indexOf(id) + 1}</i>` : ICONS.plus}</span>
         </button>`;
     };
-    const list = shown.filter(g => g.ids.length);
-    $("#impro-list").innerHTML = list.length
-      ? list.map(g => `<p class="section-label impro-sec">${escapeHtml(g.label)}</p><div class="impro-group">${g.ids.map(row).join("")}</div>`).join("")
-      : `<p class="picker-empty">Keine Übung gefunden.</p>`;
+
+    const q = normSearch(improState.query.trim());
+    const list = $("#impro-list");
+    if (q) {
+      // Suche: flache Trefferliste über alle Regionen (jede Übung einmal).
+      const hits = [...new Set(groups.flatMap(g => g.ids))].filter(id =>
+        normSearch(`${EXERCISES[id].name} ${EXERCISES[id].target} ${(EXERCISES[id].muscles || []).join(" ")} ${EXERCISES[id].equipment}`).includes(q));
+      list.innerHTML = hits.length
+        ? `<div class="impro-group impro-hits">${hits.map(row).join("")}</div>`
+        : `<p class="picker-empty">Keine Übung gefunden.</p>`;
+    } else {
+      // Regionen nacheinander: aufklappbare Karten, immer nur eine offen.
+      // Kopf zeigt die Anzahl gewählter Übungen und deren Namen.
+      list.innerHTML = groups.map((g, gi) => {
+        const open = improState.open === g.key;
+        const chosen = sel.filter(id => g.ids.includes(id));
+        const next = groups[gi + 1];
+        return `<section class="impro-region${open ? " open" : ""}${chosen.length ? " has" : ""}" data-group="${g.key}">
+          <button class="impro-region-head" data-toggle="${g.key}" aria-expanded="${open}">
+            <span class="impro-region-title">
+              <b>${escapeHtml(g.label)}</b>
+              <span>${chosen.length ? escapeHtml(chosen.map(id => EXERCISES[id].name).join(" · ")) : `${g.ids.length} Übungen`}</span>
+            </span>
+            ${chosen.length ? `<span class="impro-region-count">${chosen.length}</span>` : ""}
+            <span class="impro-region-chev">${ICONS.chevD}</span>
+          </button>
+          ${open ? `<div class="impro-group">${g.ids.map(row).join("")}</div>
+            ${next ? `<button class="impro-next" data-toggle="${next.key}">Weiter zu ${escapeHtml(next.label)} ${ICONS.chevR}</button>` : ""}` : ""}
+        </section>`;
+      }).join("");
+    }
 
     const start = $("#impro-start");
     start.disabled = !sel.length;
@@ -1975,12 +1997,16 @@
     $("#impro-clear").hidden = !sel.length;
   }
   function wireImproBuilder() {
-    $("#impro-chips").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-group]"); if (!b) return;
-      improState.group = b.dataset.group;
-      renderImproBuilder();
-    });
     $("#impro-list").addEventListener("click", (e) => {
+      const t = e.target.closest("[data-toggle]");
+      if (t) {
+        const key = t.dataset.toggle;
+        improState.open = improState.open === key && t.classList.contains("impro-region-head") ? null : key;
+        renderImproBuilder();
+        const sec = $(`#impro-list .impro-region[data-group="${key}"]`);
+        if (sec && improState.open === key) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       const b = e.target.closest("[data-pick]"); if (!b) return;
       const id = b.dataset.pick;
       const i = improState.selected.indexOf(id);

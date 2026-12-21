@@ -52,7 +52,11 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
       await page.click('[data-day="I"]');
       await page.waitForSelector("#view-impro.active");
       if (await page.locator("#impro-clear").isVisible()) await page.click("#impro-clear");
-      for (const name of names) await page.locator(".impro-pick", { hasText: name }).first().click();
+      for (const name of names) {
+        await page.fill("#impro-query", name);
+        await page.locator(".impro-pick", { hasText: name }).first().click();
+      }
+      await page.fill("#impro-query", "");
       await page.click("#impro-start");
       await page.waitForSelector("#view-workout.active");
     }
@@ -107,7 +111,7 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
     // ── Drittes Training: Vorbelegung + „Letztes Mal“ aus neuer Historie ──
     await page.click('[data-day="I"]');
     await page.waitForSelector("#view-impro.active");
-    await page.locator('.impro-chip[data-group="ruecken"]').click();
+    await page.locator('.impro-region[data-group="ruecken"] .impro-region-head').click();
     const rueckenOpts = await page.locator(".impro-pick .impro-main b").allTextContents();
     assert(rueckenOpts.some(t => /Rear Delt Row/.test(t)), "Impro-Gruppe „Rücken“ zeigt Rear Delt Row");
     await page.click("#impro-clear");

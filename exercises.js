@@ -1296,6 +1296,82 @@ const EXERCISES = {
       </g>
     </svg>`
   },
+  // ───── Rotary Torso (Rumpfrotation an der Maschine) ─────
+  rotary_torso: {
+    name: "Rotary Torso",
+    target: "Schräge Bauchmuskeln, Rumpf",
+    notes: "Aufrecht sitzen, Beine fixiert, Brust am Polster. Aus dem Rumpf drehen, nicht aus den Armen schwingen. Langsam zurück, Spannung halten. Erst eine Seite, dann Gerät umstellen.",
+    svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Sitz + Säule -->
+        <line x1="34" y1="70" x2="66" y2="70" stroke="#3A3A5C" stroke-width="6"/>
+        <line x1="50" y1="73" x2="50" y2="92" stroke="#8B8298" stroke-width="1.6"/>
+        <line x1="30" y1="92" x2="70" y2="92" stroke="#8B8298" stroke-width="1.2"/>
+        <!-- Beine (fixiert) -->
+        <line x1="44" y1="66" x2="40" y2="90" stroke="#F2E9E4" stroke-width="2.5"/>
+        <line x1="56" y1="66" x2="60" y2="90" stroke="#F2E9E4" stroke-width="2.5"/>
+        <!-- Rumpf -->
+        <line x1="50" y1="38" x2="50" y2="66" stroke="#F2E9E4" stroke-width="2.5"/>
+        <!-- Kopf dreht leicht mit -->
+        <circle cx="50" cy="28" r="5" fill="#D89D8E"><animate attributeName="cx" values="50;54;50;46;50" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/></circle>
+        <!-- Schulterlinie: Drehung wirkt von vorn wie Verkürzen -->
+        <line x1="36" y1="38" x2="64" y2="38" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="36;46;36;30;36" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="64;70;64;54;64" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+        </line>
+        <!-- Arme zum Brustpolster -->
+        <line x1="36" y1="38" x2="46" y2="48" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="36;46;36;30;36" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="46;56;46;38;46" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+        </line>
+        <line x1="64" y1="38" x2="54" y2="48" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="64;70;64;54;64" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="54;62;54;46;54" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+        </line>
+        <!-- Polster/Griffe (bewegte Last) -->
+        <line x1="44" y1="48" x2="56" y2="48" stroke="#D89D8E" stroke-width="4">
+          <animate attributeName="x1" values="44;54;44;36;44" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="56;64;56;48;56" keyTimes="0;.25;.5;.75;1" dur="3s" repeatCount="indefinite"/>
+        </line>
+      </g>
+    </svg>`
+  },
+  // ───── Dips (unterstützt) ─────
+  dips_unterstuetzt: {
+    name: "Dips (unterstützt)",
+    target: "Trizeps, Brust",
+    notes: "Knie auf das Polster, Griffe fest, Schultern tief und weg von den Ohren. Kontrolliert absenken, bis die Oberarme etwa waagerecht sind, Ellbogen zeigen nach hinten. Aus dem Trizeps hochdrücken. Gegengewicht: weniger = mehr eigene Kraft.",
+    svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Turm -->
+        <line x1="70" y1="8" x2="70" y2="92" stroke="#8B8298" stroke-width="1.6"/>
+        <line x1="20" y1="92" x2="80" y2="92" stroke="#8B8298" stroke-width="1.2"/>
+        <!-- Dip-Griffe -->
+        <line x1="40" y1="48" x2="70" y2="48" stroke="#3A3A5C" stroke-width="5"/>
+        <!-- Körper sinkt mit dem Kniepolster ab -->
+        <g>
+          <animateTransform attributeName="transform" type="translate" values="0 0;0 11;0 11;0 0" keyTimes="0;.45;.55;1" dur="2.4s" repeatCount="indefinite"/>
+          <circle cx="47" cy="22" r="5" fill="#D89D8E"/>
+          <line x1="48" y1="28" x2="50" y2="56" stroke="#F2E9E4" stroke-width="2.5"/>
+          <line x1="50" y1="56" x2="52" y2="70" stroke="#F2E9E4" stroke-width="2.5"/>
+          <line x1="52" y1="70" x2="64" y2="72" stroke="#F2E9E4" stroke-width="2.5"/>
+          <!-- Kniepolster (Unterstützung) -->
+          <line x1="46" y1="75" x2="68" y2="75" stroke="#3A3A5C" stroke-width="5"/>
+        </g>
+        <!-- Arme: Hand fest am Griff, Ellbogen beugt nach hinten -->
+        <line x1="48" y1="31" x2="47" y2="40" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="y1" values="31;42;42;31" keyTimes="0;.45;.55;1" dur="2.4s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="47;57;57;47" keyTimes="0;.45;.55;1" dur="2.4s" repeatCount="indefinite"/>
+          <animate attributeName="y2" values="40;43;43;40" keyTimes="0;.45;.55;1" dur="2.4s" repeatCount="indefinite"/>
+        </line>
+        <line x1="47" y1="40" x2="44" y2="48" stroke="#F2E9E4" stroke-width="2.5">
+          <animate attributeName="x1" values="47;57;57;47" keyTimes="0;.45;.55;1" dur="2.4s" repeatCount="indefinite"/>
+          <animate attributeName="y1" values="40;43;43;40" keyTimes="0;.45;.55;1" dur="2.4s" repeatCount="indefinite"/>
+        </line>
+        <circle cx="44" cy="48" r="2.6" fill="#D89D8E"/>
+      </g>
+    </svg>`
+  },
   // ───── Bulgarian Split Squat mit Rotation & Hip Shift ─────
   bss_rotation: {
     name: "Bulgarian Split Squat mit Rotation & Hip Shift",
@@ -1386,7 +1462,7 @@ const EXERCISE_META = {
   butterfly:        { equipment: "Maschine",      unilateral: false, muscles: ["Brust"],                          alternatives: ["bankdruecken", "liegestuetze", "schraege_chestpress"] },
   latzug_breit:     { equipment: "Kabel",         unilateral: false, muscles: ["Latissimus", "Oberer Rücken"],   alternatives: ["latzug_eng", "kabelrudern", "klimmzug_unterstuetzt"] },
   rueckenstrecker:  { equipment: "Körpergewicht", unilateral: false, muscles: ["Unterer Rücken", "Gesäß"],       alternatives: ["hip_thrust", "rdl"] },
-  bauchmaschine:    { equipment: "Maschine",      unilateral: false, muscles: ["Bauch"],                          alternatives: ["knee_tuck_ball", "bosu_core"] },
+  bauchmaschine:    { equipment: "Maschine",      unilateral: false, muscles: ["Bauch"],                          alternatives: ["knee_tuck_ball", "bosu_core", "rotary_torso"] },
   knee_tuck_ball:   { equipment: "Körpergewicht", unilateral: false, muscles: ["Bauch", "Core"],                  alternatives: ["bauchmaschine", "bosu_core"] },
   beinstrecker:     { equipment: "Maschine",      unilateral: false, muscles: ["Quadrizeps"],                     alternatives: ["beinpresse"] },
   beinbeuger:       { equipment: "Maschine",      unilateral: false, muscles: ["Hamstrings"],                     alternatives: ["hip_thrust", "rdl"] },
@@ -1395,7 +1471,7 @@ const EXERCISE_META = {
   kabelrudern:      { equipment: "Kabel",         unilateral: true,  muscles: ["Oberer Rücken", "Rhomboiden"],   alternatives: ["rudern_maschine", "latzug_breit", "langhantelrudern_untergriff"],
                       note: "Mit anderen Griffen anderes Gewicht. Mit Bändern weiter zum Bauchnabel und dann hinten pulsieren, einseitig mit 4,5 kg." },
   bizeps_curls:     { equipment: "Freihantel",    unilateral: false, muscles: ["Bizeps"],                         alternatives: ["latzug_eng"] },
-  trizeps_kabel:    { equipment: "Kabel",         unilateral: false, muscles: ["Trizeps"],                        alternatives: ["liegestuetze"] },
+  trizeps_kabel:    { equipment: "Kabel",         unilateral: false, muscles: ["Trizeps"],                        alternatives: ["liegestuetze", "dips_unterstuetzt"] },
   hip_thrust:       { equipment: "Freihantel",    unilateral: false, muscles: ["Gesäß"],                          alternatives: ["rueckenstrecker", "beinbeuger", "rdl"] },
   // Face Pulls als einseitige Kabelzug-Variante (Punkt 4).
   face_pulls:       { equipment: "Kabel",         unilateral: true,  muscles: ["Hintere Schulter", "Trapez"],    alternatives: ["rear_delt_pull", "rear_delt_row"] },
@@ -1436,6 +1512,11 @@ const EXERCISE_META = {
   kettlebell_halo:  { equipment: "Kettlebell",    unilateral: false, muscles: ["Schultern", "Rumpf"],             alternatives: [], repsPerDirection: true },
   // Einbeinig mit kleiner Hantelscheibe in der Hand; Gewicht = Scheibe, pro Seite.
   // Impro: Gruppe „Beine & Po". Trainingsübung, bewusst NICHT im Warm-up.
+  // Rumpfrotation an der Maschine. Wdh. pro Richtung (wie Halo). Impro: Gruppe „Rumpf".
+  rotary_torso:     { equipment: "Maschine",      unilateral: false, muscles: ["Bauch", "Rumpf"],                 alternatives: ["bauchmaschine", "kettlebell_halo"], repsPerDirection: true },
+  // Unterstützte Dips am Turm. INVERTIERT wie der unterstützte Klimmzug: getrackt
+  // wird das Gegengewicht (kg), weniger = besser, 0 kg Tonnage.
+  dips_unterstuetzt: { equipment: "Maschine",   unilateral: false, muscles: ["Trizeps", "Brust", "Schultern"], alternatives: ["trizeps_kabel", "liegestuetze"], inverseProgression: true },
   bss_rotation:     { equipment: "Hantelscheibe", unilateral: true,  muscles: ["Quadrizeps", "Gesäß", "Adduktoren", "Hüfte"], alternatives: ["adduktoren", "hip_thrust"] }
 };
 

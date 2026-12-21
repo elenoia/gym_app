@@ -29,19 +29,22 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   await page.click('[data-day="I"]');
   await page.waitForSelector("#view-impro.active");
   assert(await page.locator("#impro-start").isDisabled(), "Start ohne Auswahl gesperrt");
-  const chips = await page.locator(".impro-chip").allTextContents();
-  assert(["Alle", "Beine & Po", "Brust", "Rücken", "Schultern", "Rumpf"].every(c => chips.some(t => t.startsWith(c))), `Gruppen-Chips (${chips.join(" | ")})`);
+  const heads = await page.locator(".impro-region-title b").allTextContents();
+  assert(["Beine & Po", "Brust", "Rücken", "Schultern", "Rumpf"].every(c => heads.includes(c)), `Regionen (${heads.join(" | ")})`);
+  assert(await page.locator(".impro-region.open").count() === 1 && await page.locator('.impro-region.open[data-group="beine_po"]').count() === 1, "erste Region offen, nur eine");
 
   // Gruppe Rumpf hat Übungen
-  await page.locator('.impro-chip[data-group="rumpf"]').click();
+  await page.locator('.impro-region[data-group="rumpf"] .impro-region-head').click();
+  assert(await page.locator(".impro-region.open").count() === 1, "nur eine Region gleichzeitig offen");
   const rumpf = await page.locator(".impro-pick .impro-main b").allTextContents();
+  assert(rumpf.some(t => /Rotary Torso/.test(t)), "Rumpf zeigt Rotary Torso");
   assert(rumpf.length >= 3, `Rumpf hat Übungen (${rumpf.length})`);
   // Gruppe Beine & Po enthält den Split Squat
-  await page.locator('.impro-chip[data-group="beine_po"]').click();
+  await page.locator('.impro-region[data-group="beine_po"] .impro-region-head').click();
   const beine = await page.locator(".impro-pick .impro-main b").allTextContents();
   assert(beine.some(t => /Bulgarian Split Squat/.test(t)), "Beine & Po zeigt den Split Squat");
 
-  // Suche geht über alle Gruppen (Chip „Beine & Po" aktiv, Suche „halo" findet Schultern-Übung)
+  // Suche geht über alle Regionen („Beine & Po" offen, Suche „halo" findet Schultern-Übung)
   await page.fill("#impro-query", "halo");
   const found = await page.locator(".impro-pick .impro-main b").allTextContents();
   assert(found.length === 1 && /Kettlebell Halo/.test(found[0]), `Suche über alle Gruppen (${found.join(", ")})`);
@@ -50,16 +53,22 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   await page.fill("#impro-query", "bulgar");
   await page.locator(".impro-pick", { hasText: "Bulgarian" }).click();
   await page.fill("#impro-query", "");
-  await page.locator('.impro-chip[data-group="all"]').click();
   await page.locator(".impro-pick", { hasText: "Beinpresse" }).first().click();
+  await page.locator('.impro-region[data-group="beine_po"] .impro-next').click();   // „Weiter zu Brust"
+  assert(await page.locator('.impro-region.open[data-group="brust"]').count() === 1, "„Weiter zu …“ öffnet die nächste Region");
+  await page.locator('.impro-region[data-group="schultern"] .impro-region-head').click();
   await page.locator(".impro-pick", { hasText: "Kettlebell Halo" }).first().click();
-  const order = await page.locator(".impro-pick.on .impro-check i").allTextContents();
-  assert(order.length === 3, `3 gewählt, nummeriert (${order.join(",")})`);
-  const beineChip = await page.locator('.impro-chip[data-group="beine_po"]').textContent();
-  assert(/2$/.test(beineChip.trim()), `Chip zählt Auswahl je Gruppe (${beineChip.trim()})`);
+  assert(/3 Übungen/.test(await page.locator("#impro-start").textContent()), "3 gewählt (Start-Button zählt)");
+  const halNum = await page.locator(".impro-pick.on", { hasText: "Kettlebell Halo" }).locator(".impro-check i").textContent();
+  assert(halNum.trim() === "3", `Nummer = Tipp-Reihenfolge (Halo ${halNum.trim()})`);
+  const beineCount = await page.locator('.impro-region[data-group="beine_po"] .impro-region-count').textContent();
+  assert(beineCount.trim() === "2", `Region zählt ihre Auswahl (${beineCount.trim()})`);
+  const beineNames = await page.locator('.impro-region[data-group="beine_po"] .impro-region-title span').textContent();
+  assert(/Bulgarian/.test(beineNames) && /Beinpresse/.test(beineNames), "eingeklappte Region zeigt gewählte Namen");
   // Abwählen und wieder wählen
+  await page.locator('.impro-region[data-group="beine_po"] .impro-region-head').click();
   await page.locator(".impro-pick", { hasText: "Beinpresse" }).first().click();
-  assert((await page.locator(".impro-pick.on").count()) === 2, "Abwählen per Antippen");
+  assert((await page.locator(".impro-pick.on").count()) === 1, "Abwählen per Antippen");
   await page.locator(".impro-pick", { hasText: "Beinpresse" }).first().click();
   assert(/3 Übungen/.test(await page.locator("#impro-start").textContent()), "Start-Button zeigt Anzahl");
   await page.screenshot({ path: path.join(OUT, "impro-builder.png") });
@@ -107,8 +116,9 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   // ── Nächstes Mal: letzte Auswahl vorausgewählt ──
   await page.click('[data-day="I"]');
   await page.waitForSelector("#view-impro.active");
-  const pre = await page.locator(".impro-pick.on .impro-main b").allTextContents();
-  assert(pre.length === 3 && pre.some(t => /Bulgarian/.test(t)), `letzte Auswahl vorausgewählt (${pre.join(", ")})`);
+  const preTotal = await page.locator("#impro-start").textContent();
+  const preBeine = await page.locator('.impro-region[data-group="beine_po"] .impro-region-count').textContent();
+  assert(/3 Übungen/.test(preTotal) && preBeine.trim() === "2", `letzte Auswahl vorausgewählt (${preTotal.trim()}, Beine & Po ${preBeine.trim()})`);
   await page.click("#back-from-impro");
   await page.waitForSelector("#view-home.active");
 
@@ -122,6 +132,19 @@ const assert = (c, msg) => { console.log(`  ${c ? "ok" : "FAIL"} — ${msg}`); i
   if (await page.locator("#view-home.active").count()) await page.click("#active-resume");
   await page.waitForSelector("#view-workout.active");
   assert(await page.locator(".impro-choose").count() === 1, "alter Platzhalter-Slot wird weiter angezeigt");
+
+  // ── Neues Training startet beim Warm-up, auch wenn vorher weitergewischt wurde ──
+  await page.evaluate(() => document.querySelectorAll(".deck-screen")[1].scrollIntoView({ inline: "start" }));
+  await page.waitForTimeout(300);
+  await page.click("#wk-finish"); await page.click("#finish-discard"); await page.click("#sheet-confirm");
+  await page.waitForSelector("#view-home.active");
+  await page.click('[data-day="I"]');
+  await page.waitForSelector("#view-impro.active");
+  await page.click("#impro-start");
+  await page.waitForSelector("#view-workout.active");
+  await page.waitForTimeout(300);
+  const startPos = await page.evaluate(() => document.querySelector("#workout-deck").scrollLeft);
+  assert(startPos === 0, `Impro startet beim Warm-up (scrollLeft ${startPos})`);
 
   if (errors.length) { console.log("Fehler:", errors); failed++; }
   await browser.close();

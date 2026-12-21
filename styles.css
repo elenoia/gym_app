@@ -1484,3 +1484,24 @@ body::before { display: none; }
   letter-spacing: 0; text-transform: none; color: var(--accent); }
 .wu-mob-more svg { width: 16px; height: 16px; transition: transform .2s; }
 .wu-mob-toggle.open .wu-mob-more svg { transform: rotate(180deg); }
+
+/* Impro: Regionen nacheinander (aufklappbar) */
+.impro-list { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.impro-region { border-radius: 26px; background: var(--surface);
+  -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
+.impro-region-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 14px 18px 14px 22px; text-align: left; }
+.impro-region-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.impro-region-title b { font-size: 17px; font-weight: 500; }
+.impro-region-title span { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.impro-region.has .impro-region-title span { color: var(--accent); }
+.impro-region-count { flex: 0 0 auto; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px;
+  border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 700; }
+.impro-region-chev { flex: 0 0 auto; color: var(--muted); display: grid; place-items: center; transition: transform .2s; }
+.impro-region.open .impro-region-chev { transform: rotate(180deg); }
+.impro-region .impro-group { padding: 0 12px 12px; gap: 10px; }
+.impro-region .impro-pick { background: rgba(10, 8, 30, .28); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.impro-region .impro-pick.on { background: rgba(255, 150, 171, .20); }
+.impro-next { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 24px); min-height: 50px;
+  margin: 0 12px 14px; border-radius: 999px; background: rgba(255, 255, 255, .10); color: var(--text); font-size: 15px; font-weight: 600; }
+.impro-next svg { width: 18px; height: 18px; }
+.impro-hits { margin-top: 4px; }
