@@ -1070,3 +1070,58 @@ h1, h2, h3 {
 .mg-bar { flex: 1; height: 9px; background: var(--bg); border-radius: 999px; overflow: hidden; }
 .mg-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 .mg-count { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 22px; text-align: right; }
+
+/* ── Training beenden / pausieren (Schritt 1) ───────────────── */
+/* Dezenter, aber immer sichtbarer Beenden-Button im Trainings-Kopf.
+   44px Tap-Höhe (gut mit verschwitzten Fingern), optisch zurückhaltend. */
+.wk-finish { flex: 0 0 auto; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent);
+  font-size: 13.5px; font-weight: 700; letter-spacing: .01em; transition: transform .12s, background .12s; }
+.wk-finish:active { transform: scale(0.96); background: var(--accent-line); }
+
+/* Zähler + Tonnage in einer Zeile unter dem Kopf */
+.wk-stats { display: flex; justify-content: center; align-items: baseline; gap: 10px; padding: 0 18px 6px; flex: 0 0 auto; }
+.wk-stats .wk-count { padding: 0; }
+.wk-stats .wk-tonnage:empty { display: none; }
+.wk-stats .wk-count:not(:empty) + .wk-tonnage:not(:empty)::before { content: "·"; margin-right: 10px; color: var(--muted); }
+
+/* Große, runde Buttons (Basis für das spätere Redesign) */
+.big-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 54px; padding: 0 18px; border-radius: 999px; font-size: 16px; font-weight: 600;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+  transition: transform .12s, background .12s; }
+.big-btn:active { transform: scale(0.98); }
+.big-btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.big-btn.primary:active { background: var(--accent-strong); }
+.link-btn { align-self: center; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.link-btn.danger { color: var(--danger); }
+
+/* Beenden-Sheet */
+.finish-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px 10px 15px; margin-bottom: 16px; }
+.finish-date-row span { font-size: 14px; font-weight: 600; color: var(--dim); }
+.finish-date-row input[type="date"] { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-xs);
+  color: var(--text); font: inherit; font-size: 16px; padding: 9px 12px; min-width: 0; }
+.finish-date-row input[type="date"]:focus { outline: none; border-color: var(--accent); }
+.finish-actions { display: flex; flex-direction: column; gap: 10px; }
+
+/* „Training läuft"-Karte auf Home */
+.active-card { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; padding: 18px;
+  background: var(--surface); border: 1px solid var(--accent-line); border-radius: var(--r); }
+.active-card.stale { border-color: var(--danger); }
+.active-ovl { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.active-card.stale .active-ovl { color: var(--danger); }
+.active-pulse { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: active-pulse 1.6s ease-in-out infinite; }
+@keyframes active-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .active-pulse { animation: none; } }
+.active-name { font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
+.active-meta { font-size: 13px; color: var(--dim); }
+.active-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 12px; }
+
+/* Kalender: jeder vergangene Tag antippbar, leere Tage nachtragbar */
+.calendar-day.pickable { cursor: pointer; }
+.calendar-day.future { opacity: .45; }
+.calendar-day.selected { outline: 2px solid var(--text); outline-offset: 2px; }
+.calendar-empty { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.calendar-add-day { margin-top: 14px; }

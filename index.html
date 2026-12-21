@@ -38,6 +38,7 @@
           </div>
         </div>
       </header>
+      <div id="home-active"></div>
       <div id="home-today"></div>
       <div id="home-recap"></div>
       <div id="home-plans"></div>
@@ -97,18 +98,22 @@
     <!-- Workout (Vollbild-Wisch-Layout: je ein Screen pro Übung) -->
     <section id="view-workout" class="view view-workout">
       <header class="wk-head">
-        <button class="iconbtn ghost back-btn" id="back-home" aria-label="Zurück">
+        <button class="iconbtn ghost back-btn" id="back-home" aria-label="Zur Startseite (Training bleibt offen)">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
         <div class="wk-title">
           <h2 id="workout-title">Aufbau</h2>
           <p class="wk-sub" id="workout-sub"></p>
         </div>
-        <p class="wk-tonnage" id="workout-tonnage" aria-live="polite"></p>
+        <!-- Immer sichtbar: Training beenden (öffnet den Beenden-Dialog mit Datum). -->
+        <button class="wk-finish" id="wk-finish">Beenden</button>
       </header>
 
-      <!-- Wie viele Übungen sind erledigt (alle Sätze abgehakt) von wie vielen. -->
-      <p class="wk-count" id="workout-count" aria-live="polite"></p>
+      <!-- Erledigte Übungen + live mitlaufende Tonnage. -->
+      <div class="wk-stats">
+        <p class="wk-count" id="workout-count" aria-live="polite"></p>
+        <p class="wk-tonnage" id="workout-tonnage" aria-live="polite"></p>
+      </div>
 
       <!-- Fortschrittspunkte: aktueller Index + antippbar zum Springen.
            Wird von renderDots() befüllt. -->
@@ -212,7 +217,7 @@
     <!-- Session-Summary nach "Training beenden" -->
     <div id="session-summary" class="session-summary hidden">
       <div class="session-summary-card">
-        <div class="session-summary-title">Heute bewegt</div>
+        <div class="session-summary-title" id="session-summary-title">Heute bewegt</div>
         <div>
           <span class="session-summary-value" id="session-summary-value">0</span>
           <span class="session-summary-unit">kg</span>
@@ -241,6 +246,21 @@
         <div class="sheet-actions">
           <button class="text-btn" id="sheet-cancel">Abbrechen</button>
           <button class="text-btn primary" id="sheet-confirm">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Training beenden: Tag wählen (vorausgefüllt), speichern / weiter / verwerfen -->
+    <div id="finish-sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="finish-title">
+      <div class="sheet-card">
+        <h3 id="finish-title">Training beenden</h3>
+        <p id="finish-message"></p>
+        <label class="finish-date-row"><span>Gehört zum Tag</span>
+          <input type="date" id="finish-date" /></label>
+        <div class="finish-actions">
+          <button class="big-btn primary" id="finish-save">Speichern</button>
+          <button class="big-btn" id="finish-continue">Weiter trainieren</button>
+          <button class="link-btn danger" id="finish-discard">Training verwerfen</button>
         </div>
       </div>
     </div>

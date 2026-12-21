@@ -40,6 +40,7 @@ const URL = "http://127.0.0.1:8765/index.html";
   console.log("live total:", JSON.stringify(liveTotal), "(want contains 100)");
 
   await page.click("#finish-workout");
+  await page.click("#finish-save");
   await page.waitForSelector("#view-home.active");
   await page.waitForTimeout(150);
   await page.click("#open-calendar");

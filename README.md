@@ -47,8 +47,19 @@ erscheint automatisch ein Textfeld zum Kopieren bzw. Einfügen.
 Versionierte Keys unter `gym.v1.*`:
 
 - `gym.v1.settings` — `{sound, vibration, defaultRest}`
-- `gym.v1.history`  — Array von Sessions, max. 100
+- `gym.v1.history`  — Array von Sessions, chronologisch, **ohne Obergrenze**.
+  Jede Session: `{id, date, startedAt?, finishedAt?, day, warmup, flags, exercises}`.
+  `id` ist der stabile Schlüssel (Bearbeiten/Löschen), `date` der Tag, dem das
+  Training zugeordnet ist.
 - `gym.v1.lastWeights` — `{[exerciseId]: kg}`
+- `gym.v1.activeSession` — das gerade laufende (oder pausierte) Training,
+  inkl. `startedAt` und `lastActivityAt`. Liegt die letzte Aktivität an einem
+  früheren Tag, fragt die App beim Öffnen, für welchen Tag gespeichert wird.
+- `gym.v1.schema` — Version der Datenstruktur (aktuell `2`).
+- `gym.v1.backup.v1` — einmalige, unveränderte Kopie der Rohdaten von vor der
+  Migration auf v2 (Sicherheitsnetz; wird nur bei „Daten zurücksetzen" gelöscht).
+
+Export trägt `version: 2`; der Import liest auch alte Exporte (`version: 1`).
 
 Wenn der Browser localStorage blockiert (Safari Private Mode),
 läuft die App über einen In-Memory-Fallback — Workouts gehen nur für die

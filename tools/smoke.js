@@ -76,15 +76,16 @@ const waitVisible = (page, selector) =>
   await page.waitForSelector("#warmup-banner.open");
   await shot(page, "07-warmup");
 
-  // Try back-home → sheet should appear; click "Weiter trainieren"
+  // back-home pausiert → Home zeigt „Training läuft" → Fortsetzen
   await page.click("#back-home");
-  await waitVisible(page, "#sheet");
-  await shot(page, "08-confirm-sheet");
-  await page.click("#sheet-cancel"); // Weiter trainieren
-  await waitHidden(page, "#sheet");
+  await page.waitForSelector("#view-home.active");
+  await shot(page, "08-active-card");
+  await page.click("#active-resume");
+  await page.waitForSelector("#view-workout.active");
 
   // Finish workout — at least one set done so no confirm
   await page.click("#finish-workout");
+  await page.click("#finish-save");
   await page.waitForSelector("#view-home.active");
   await shot(page, "09-home-after");
 

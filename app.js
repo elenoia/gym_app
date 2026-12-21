@@ -74,6 +74,47 @@
     storageSet(key, JSON.stringify(value));
   }
 
+  // ─── Schema-Migration (v1 → v2) ──────────────────────
+  // v2: jede Session trägt eine stabile `id` (statt `date` als Schlüssel), der
+  // Verlauf wird nicht mehr auf 100 Einträge gekappt.
+  // Sicherheitsnetz: VOR der ersten Migration werden die Rohdaten unverändert
+  // nach `gym.v1.backup.v1` kopiert (einmalig, wird nie überschrieben).
+  // Bewusst direkt über localStorage + try/catch: ein Quota-Fehler beim Backup
+  // darf die App nicht in den In-Memory-Modus kippen (storageSet würde das).
+  const SCHEMA_VERSION = 2;
+  function newSessionId() {
+    return "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  // Ergänzt fehlende/doppelte IDs (idempotent). Liefert true, wenn etwas geändert wurde.
+  function ensureSessionIds(history) {
+    let changed = false;
+    const seen = new Set();
+    for (const s of history) {
+      if (!s || typeof s !== "object") continue;
+      if (typeof s.id !== "string" || !s.id || seen.has(s.id)) { s.id = newSessionId(); changed = true; }
+      seen.add(s.id);
+    }
+    return changed;
+  }
+  (function migrateSchema() {
+    const current = parseInt(storageGet("schema") || "1", 10) || 1;
+    if (current >= SCHEMA_VERSION) return;
+    if (storageAvailable) {
+      try {
+        const backupKey = STORAGE_PREFIX + "backup.v1";
+        if (localStorage.getItem(backupKey) == null) {
+          const raw = { createdAt: new Date().toISOString(), schema: current };
+          for (const k of ["settings", "history", "lastWeights", "activeSession", "userNotes"]) {
+            raw[k] = localStorage.getItem(STORAGE_PREFIX + k); // roh, unverändert (String oder null)
+          }
+          localStorage.setItem(backupKey, JSON.stringify(raw));
+        }
+      } catch { /* Backup nicht möglich (Quota) → Migration ist ohnehin verlustfrei */ }
+    }
+    loadHistory(); // vergibt fehlende IDs und speichert sie (siehe loadHistory)
+    storageSet("schema", String(SCHEMA_VERSION));
+  })();
+
   // ─── State ───────────────────────────────────────────
   const state = {
     currentDay: null,
@@ -128,7 +169,14 @@
   function saveSettings() { saveJSON("settings", state.settings); }
 
   // ─── Verlauf ─────────────────────────────────────────
-  function loadHistory()      { return loadJSON("history", []); }
+  // Liest den Verlauf; Sessions ohne ID (Altbestand, Import) bekommen eine und
+  // werden sofort zurückgeschrieben — so ist die ID über Reloads hinweg stabil.
+  function loadHistory() {
+    const h = loadJSON("history", []);
+    if (!Array.isArray(h)) return [];
+    if (ensureSessionIds(h)) saveJSON("history", h);
+    return h;
+  }
   function saveHistory(h)     { saveJSON("history", h); }
   function loadLastWeights()  { return loadJSON("lastWeights", {}); }
   function saveLastWeights(w) { saveJSON("lastWeights", w); }
@@ -163,7 +211,26 @@
     if (w.warmup.cardio.kind !== "laufband") w.warmup.cardio.kind = "rudern";
     // Session-Marker defensiv (alte aktive Session ohne Feld).
     if (!w.flags || typeof w.flags !== "object") w.flags = defaultFlags();
+    // Start-/Aktivitäts-Zeitpunkt defensiv (alte aktive Session ohne Felder).
+    if (!Number.isFinite(w.startedAt)) w.startedAt = Date.now();
+    if (!Number.isFinite(w.lastActivityAt)) w.lastActivityAt = w.startedAt;
     return w;
+  }
+
+  // Merkt den Zeitpunkt der letzten echten Eingabe (Satz abgehakt, Wert
+  // geändert …). Daraus leitet sich ab, zu welchem TAG ein Training gehört,
+  // wenn es erst später beendet wird. Reines Rendern zählt bewusst nicht.
+  function touchWorkout() {
+    if (state.workout) state.workout.lastActivityAt = Date.now();
+  }
+  // Kalendertag (YYYY-MM-DD, lokal), dem das laufende Training zugeordnet ist.
+  function workoutActivityDay(w) {
+    const t = (w && (w.lastActivityAt || w.startedAt)) || Date.now();
+    return ymdKey(new Date(t));
+  }
+  // Liegengeblieben = letzte Aktivität an einem früheren Tag als heute.
+  function isStaleWorkout(w) {
+    return !!w && workoutActivityDay(w) < ymdKey(new Date());
   }
   // Editierbare Notizen pro Übung (global, nicht pro Session): { exId: "text" }
   function loadUserNotes()    { return loadJSON("userNotes", {}); }
@@ -340,6 +407,9 @@
       </button>`;
     todayHost.querySelector(".today-card").addEventListener("click", () => startWorkout(todayKey));
 
+    // Laufendes (pausiertes) Training ganz oben — Fortsetzen oder Beenden.
+    renderActiveCard();
+
     // Recap der letzten Einheit
     renderRecap();
 
@@ -361,6 +431,53 @@
       </div>`;
     plansHost.querySelectorAll(".day-card").forEach(btn =>
       btn.addEventListener("click", () => startWorkout(btn.dataset.day)));
+  }
+
+  // „Training läuft"-Karte auf Home (nur wenn eine Einheit offen ist).
+  function renderActiveCard() {
+    const host = $("#home-active");
+    if (!host) return;
+    const w = state.workout;
+    if (!w) { host.innerHTML = ""; return; }
+    const title = PLAN[w.day] ? PLAN[w.day].title : w.day;
+    const setsDone = w.exercises.reduce((n, ex) => n + (ex.sets || []).filter(s => s.done).length, 0);
+    const when = isStaleWorkout(w)
+      ? `vom ${formatDayLabel(workoutActivityDay(w))}`
+      : `seit ${new Date(w.startedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
+    host.innerHTML = `
+      <div class="active-card${isStaleWorkout(w) ? " stale" : ""}">
+        <span class="active-ovl"><i class="active-pulse"></i>Training läuft</span>
+        <span class="active-name">${escapeHtml(title)}</span>
+        <span class="active-meta">${escapeHtml(when)} · ${setsDone} ${setsDone === 1 ? "Satz" : "Sätze"}</span>
+        <span class="active-actions">
+          <button class="big-btn primary" id="active-resume">${ICONS.play} Fortsetzen</button>
+          <button class="big-btn" id="active-finish">Beenden</button>
+        </span>
+      </div>`;
+    $("#active-resume").addEventListener("click", resumeWorkout);
+    $("#active-finish").addEventListener("click", () => promptFinish({ reason: "home" }));
+  }
+
+  // Zurück ins laufende Training.
+  function resumeWorkout() {
+    if (!state.workout) return;
+    state.currentDay = state.workout.day;
+    renderWorkout();
+    showView("workout");
+  }
+
+  // "2025-12-15" → "Montag, 15. Dezember" (lokal, ohne Zeitzonen-Kippen).
+  function formatDayLabel(ymd, opts = { weekday: "long", day: "numeric", month: "long" }) {
+    const [y, m, d] = ymd.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("de-DE", opts);
+  }
+  // Kurzform für Buttons: "Mo., 15.12." bzw. "heute"/"gestern".
+  function shortDayLabel(ymd) {
+    const today = new Date();
+    const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (ymd === ymdKey(today)) return "heute";
+    if (ymd === ymdKey(yest)) return "gestern";
+    return formatDayLabel(ymd, { weekday: "short", day: "numeric", month: "numeric" });
   }
 
   // Schlanke Recap-Leiste: Kennzahlen der zuletzt abgeschlossenen Einheit.
@@ -469,15 +586,23 @@
   }
 
   // ─── Workout starten ─────────────────────────────────
-  function startWorkout(dayKey) {
+  async function startWorkout(dayKey) {
+    // Läuft noch ein Training? Nie stillschweigend überschreiben — erst
+    // abschließen (mit dem richtigen Tag), verwerfen oder dorthin zurück.
+    if (state.workout) {
+      const result = await promptFinish({ reason: "start" });
+      if (result !== "saved" && result !== "discarded") return;
+    }
     const day = PLAN[dayKey];
     const lastWeights = loadLastWeights();
     const last = getLastSessionForDay(dayKey);
+    const now = Date.now();
 
     state.currentDay = dayKey;
     state.workout = {
       day: dayKey,
-      startedAt: Date.now(),
+      startedAt: now,
+      lastActivityAt: now,
       warmupDone: WARMUP_ITEMS.map(() => false),
       warmup: defaultWarmup(), // frische Auswahl pro Einheit (nicht klebrig)
       flags: defaultFlags(),   // Periode/Energie/krank — frisch pro Einheit
@@ -971,6 +1096,7 @@
           set[field] = Math.max(0, +(((Number.isFinite(cur) ? cur : 0) + d).toFixed(1)));
           // Gewicht/Dauer von Hand verstellt → vom Energie-Abschlag ausnehmen.
           if (field.startsWith("weight") || field === "duration") set.manual = true;
+          touchWorkout();
           const inp = card.querySelector(`.val-input[data-ex="${exI}"][data-set="${sI}"][data-field="${field}"]`);
           if (inp) inp.value = set[field];
           updateLiveTonnage();
@@ -986,6 +1112,7 @@
           const raw = e.target.value.trim().replace(",", ".");
           set[field] = raw === "" ? "" : parseFloat(raw);
           if (field.startsWith("weight") || field === "duration") set.manual = true;
+          touchWorkout();
           updateLiveTonnage();
           saveActiveSession();
         };
@@ -1061,6 +1188,7 @@
           const exObj = state.workout.exercises[exI];
           const set = exObj.sets[sI];
           set.done = true;
+          touchWorkout();
           haptic(15); // kurzer Tick beim Abhaken
           // „Zuletzt"-Wert merken — metric-/invers-bewusst (Zeit: längste,
           // invertiert: niedrigstes Gegengewicht, normal: schwerstes).
@@ -1080,6 +1208,7 @@
         row.addEventListener("click", () => {
           const [exI, sI] = row.dataset.undo.split("-").map(Number);
           state.workout.exercises[exI].sets[sI].done = false;
+          touchWorkout();
           stopTimer();
           renderWorkout();
         });
@@ -1339,50 +1468,168 @@
   }
 
   // ─── Workout beenden ─────────────────────────────────
-  function finishWorkout() {
+  // `ymd` = Kalendertag (YYYY-MM-DD), dem das Training zugeordnet wird. Wird es
+  // am selben Tag beendet, zählt der echte Zeitpunkt; sonst der Startzeitpunkt
+  // (falls an dem Tag) bzw. Mittag des gewählten Tages — nie „heute" per Zufall.
+  function finishWorkout(ymd, { goHome = true } = {}) {
+    const w = state.workout;
+    const now = new Date();
+    const started = new Date(w.startedAt || now.getTime());
+    const day = ymd || workoutActivityDay(w);
+    let date;
+    if (day === ymdKey(now)) date = now;
+    else if (day === ymdKey(started)) date = started;
+    else { const [y, m, d] = day.split("-").map(Number); date = new Date(y, m - 1, d, 12, 0, 0, 0); }
+
     const history = loadHistory();
-    const flagged = anyFlag(state.workout.flags);
     // Unbefüllte Impro-Slots (Platzhalter) fließen nicht in den Verlauf ein.
-    const realExercises = state.workout.exercises.filter(ex => ex && !ex.placeholder && ex.id);
+    const realExercises = w.exercises.filter(ex => ex && !ex.placeholder && ex.id);
     const session = {
-      day: state.workout.day,
-      date: new Date().toISOString(),
-      warmup: serializeWarmup(state.workout.warmup),
-      flags: activeFlagKeys(state.workout.flags), // [] wenn nichts markiert
+      id: newSessionId(),
+      day: w.day,
+      date: uniqueISO(date, history),
+      startedAt: started.toISOString(),
+      finishedAt: now.toISOString(),
+      warmup: serializeWarmup(w.warmup),
+      flags: activeFlagKeys(w.flags), // [] wenn nichts markiert
       exercises: realExercises.map(ex => ({
         id: ex.id,
         sets: ex.sets.map(s => serializeSet(s, ex))
       }))
     };
     history.push(session);
-    if (history.length > 100) history.shift();
-    saveHistory(history);
-
-    // Carry-Forward NUR bei nicht-markierten Einheiten — ein markierter Tag
-    // (Periode/Energie/krank) zieht die Vorbelegung nicht nach unten.
-    if (!flagged) {
-      const lw = loadLastWeights();
-      realExercises.forEach(ex => {
-        // metric-/invers-bewusst (Zeit: längste, invertiert: niedrigstes
-        // Gegengewicht, normal: schwerstes).
-        const rep = repValueForStore(ex);
-        if (rep != null) lw[ex.id] = rep;
-      });
-      saveLastWeights(lw);
-    }
+    saveHistorySorted(history); // chronologisch einsortieren (auch nachträglich)
+    // Carry-Forward aus dem Verlauf neu ableiten: markierte Tage zählen nicht,
+    // pro Übung gewinnt der jüngste Wert — korrekt auch bei rückdatierten Einheiten.
+    rebuildLastWeights();
 
     const tonnage = sessionTonnage(session);
     state.workout = null;
     state.currentDay = null;
     clearActiveSession(); // Einheit abgeschlossen → aktive Session aufräumen
 
-    showSessionSummary(tonnage);
+    showSessionSummary(tonnage, day, goHome);
+  }
+
+  // Laufendes Training verwerfen (nichts in den Verlauf). Die während des
+  // Trainings live gemerkten Gewichte werden auf den Verlaufsstand zurückgesetzt.
+  function discardWorkout() {
+    stopTimer();
+    state.workout = null;
+    state.currentDay = null;
+    clearActiveSession();
+    rebuildLastWeights();
+  }
+
+  // Eindeutiger ISO-Zeitstempel: bei Kollision sekundenweise weiterschieben.
+  function uniqueISO(date, history, excludeId) {
+    const taken = new Set(history.filter(s => s.id !== excludeId).map(s => s.date));
+    const d = new Date(date.getTime());
+    let iso = d.toISOString();
+    while (taken.has(iso)) { d.setSeconds(d.getSeconds() + 1); iso = d.toISOString(); }
+    return iso;
+  }
+
+  // ─── Beenden-Dialog ──────────────────────────────────
+  // Ein Sheet für alle Wege zum Beenden: Kopf-Button, Abschluss-Screen,
+  // Home-Karte, neues Training starten und das Liegengeblieben-Prompt beim
+  // Öffnen. Datum ist vorausgefüllt mit dem Tag der letzten Aktivität.
+  // Ergebnis: "saved" | "discarded" | "continue" | null (geschlossen).
+  let finishPromptOpen = false;
+  function promptFinish({ reason = "finish" } = {}) {
+    const w = state.workout;
+    if (!w || finishPromptOpen) return Promise.resolve(null);
+    finishPromptOpen = true;
+    stopTimer();
+    return new Promise((resolve) => {
+      const sheet = $("#finish-sheet");
+      const dateInput = $("#finish-date");
+      const saveBtn = $("#finish-save");
+      const contBtn = $("#finish-continue");
+      const discardBtn = $("#finish-discard");
+      const stale = isStaleWorkout(w);
+      const activityDay = workoutActivityDay(w);
+      const title = PLAN[w.day] ? PLAN[w.day].title : w.day;
+      const setsDone = w.exercises.reduce((n, ex) => n + (ex.sets || []).filter(s => s.done).length, 0);
+
+      $("#finish-title").textContent = stale
+        ? `Offenes Training vom ${formatDayLabel(activityDay)}`
+        : (reason === "start" ? "Es läuft noch ein Training" : "Training beenden");
+      const parts = [`${title} · ${setsDone} ${setsDone === 1 ? "Satz" : "Sätze"} abgehakt.`];
+      if (stale) parts.push("Es wurde nicht beendet. Speichere es für den Tag, an dem du trainiert hast.");
+      else if (reason === "start") parts.push("Erst abschließen, dann startet das neue Training.");
+      if (!setsDone) parts.push("Noch kein Satz abgehakt — Verwerfen ist vermutlich richtig.");
+      $("#finish-message").textContent = parts.join(" ");
+
+      dateInput.value = activityDay;
+      dateInput.max = ymdKey(new Date());
+      const updateLabel = () => {
+        const v = dateInput.value || activityDay;
+        saveBtn.textContent = `Speichern für ${shortDayLabel(v)}`;
+      };
+      updateLabel();
+      contBtn.textContent = reason === "start" ? "Zurück zum Training" : "Weiter trainieren";
+
+      openSheet(sheet);
+
+      let done = false;
+      // Sheet abbauen (Listener weg, ausblenden) — ohne schon aufzulösen.
+      function teardown() {
+        if (done) return false; done = true;
+        finishPromptOpen = false;
+        closeSheet(sheet);
+        dateInput.removeEventListener("input", updateLabel);
+        dateInput.removeEventListener("change", updateLabel);
+        saveBtn.removeEventListener("click", onSave);
+        contBtn.removeEventListener("click", onContinue);
+        discardBtn.removeEventListener("click", onDiscard);
+        sheet.removeEventListener("click", onBackdrop);
+        return true;
+      }
+      function close(result) { if (teardown()) resolve(result); }
+      const onSave = () => {
+        const ymd = dateInput.value || activityDay;
+        close("saved");
+        // Beim Start eines neuen Trainings nicht nach Home springen.
+        finishWorkout(ymd, { goHome: reason !== "start" });
+      };
+      const onContinue = () => {
+        close("continue");
+        resumeWorkout();
+      };
+      // Verwerfen braucht eine zweite Bestätigung; erst danach auflösen.
+      const onDiscard = async () => {
+        if (!teardown()) return;
+        const ok = await confirmSheet({
+          title: "Training verwerfen?",
+          message: "Die abgehakten Sätze dieser Einheit werden nicht gespeichert.",
+          confirmLabel: "Verwerfen",
+          cancelLabel: "Behalten",
+          danger: true
+        });
+        if (!ok) { resolve(await promptFinish({ reason })); return; }
+        discardWorkout();
+        if (reason !== "start") { renderHome(); showView("home"); }
+        resolve("discarded");
+      };
+      const onBackdrop = (e) => { if (e.target === sheet) close(null); };
+      dateInput.addEventListener("input", updateLabel);
+      dateInput.addEventListener("change", updateLabel);
+      saveBtn.addEventListener("click", onSave);
+      contBtn.addEventListener("click", onContinue);
+      discardBtn.addEventListener("click", onDiscard);
+      sheet.addEventListener("click", onBackdrop);
+    });
   }
 
   // ─── Session-Summary mit Tonnage-Zähler ──────────────
-  function showSessionSummary(tonnage) {
+  function showSessionSummary(tonnage, ymd, goHome = true) {
     const overlay = $("#session-summary");
     const valueEl = $("#session-summary-value");
+    // Titel nennt den Tag, dem das Training zugeordnet wurde.
+    const label = ymd ? shortDayLabel(ymd) : "heute";
+    $("#session-summary-title").textContent =
+      label === "heute" ? "Heute bewegt" : (label === "gestern" ? "Gestern bewegt" : `Bewegt am ${label}`);
     overlay.classList.remove("hidden");
 
     if (tonnage <= 0) {
@@ -1401,19 +1648,16 @@
       requestAnimationFrame(tick);
     }
 
-    setTimeout(() => {
-      overlay.classList.add("hidden");
-      renderHome();
-      showView("home");
-    }, 2400);
-
-    // Tap-to-dismiss falls Userin schneller weiter will
+    // Einmalig schließen — per Timeout ODER Antippen (was zuerst kommt).
+    let closed = false;
     const dismiss = () => {
-      overlay.classList.add("hidden");
+      if (closed) return; closed = true;
+      clearTimeout(timer);
       overlay.removeEventListener("click", dismiss);
-      renderHome();
-      showView("home");
+      overlay.classList.add("hidden");
+      if (goHome) { renderHome(); showView("home"); }
     };
+    const timer = setTimeout(dismiss, 2400);
     overlay.addEventListener("click", dismiss);
   }
 
@@ -1751,14 +1995,20 @@
       cell.className = "calendar-day";
       cell.textContent = String(d);
       if (key === todayKey) cell.classList.add("today");
-      if (byDay[key]) {
-        cell.classList.add("has-workout");
+      if (byDay[key]) cell.classList.add("has-workout");
+      // Jeder Tag ist antippbar — auch leere (dort: Training nachtragen).
+      // Zukünftige Tage nicht: dort gibt es nichts nachzutragen.
+      if (key <= todayKey) {
+        cell.classList.add("pickable");
         if (calendarState.selectedDayKey === key) cell.classList.add("selected");
         cell.dataset.dayKey = key;
+        cell.setAttribute("role", "button");
         cell.addEventListener("click", () => {
           calendarState.selectedDayKey = key;
           renderCalendar();
         });
+      } else {
+        cell.classList.add("future");
       }
       grid.appendChild(cell);
     }
@@ -1769,10 +2019,12 @@
   function renderCalendarDetail(byDay) {
     const host = $("#cal-detail");
     const key = calendarState.selectedDayKey;
-    if (!key || !byDay[key]) { host.innerHTML = ""; return; }
-    const sessions = byDay[key];
-    const dateLabel = new Date(key).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+    if (!key) { host.innerHTML = ""; return; }
+    const sessions = byDay[key] || [];
+    const dateLabel = formatDayLabel(key);
+    const addBtn = `<button class="add-ex-btn calendar-add-day" data-add-day="${key}">${ICONS.plus} ${sessions.length ? "Weiteres Training" : "Training"} für diesen Tag eintragen</button>`;
     host.innerHTML = `<div class="calendar-session-date">${dateLabel}</div>` +
+      (sessions.length ? "" : `<p class="calendar-empty">Kein Training eingetragen.</p>`) +
       sessions.map(session => {
         const day = PLAN[session.day];
         const dayTitle = escapeHtml(day ? day.title : session.day);
@@ -1800,10 +2052,10 @@
             <span class="calendar-session-day">${dayTitle}</span>
             <div class="calendar-session-head-right">
               <span class="calendar-session-tonnage">${formatKg(t)} kg</span>
-              <button class="calendar-session-edit" data-edit-date="${escapeHtml(session.date)}" aria-label="Training bearbeiten">
+              <button class="calendar-session-edit" data-edit-id="${escapeHtml(session.id)}" aria-label="Training bearbeiten">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
               </button>
-              <button class="calendar-session-delete" data-session-date="${escapeHtml(session.date)}" aria-label="Training löschen">
+              <button class="calendar-session-delete" data-session-id="${escapeHtml(session.id)}" aria-label="Training löschen">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
               </button>
             </div>
@@ -1814,18 +2066,20 @@
         </div>`;
       }).join("");
 
+    host.insertAdjacentHTML("beforeend", addBtn);
+    host.querySelector("[data-add-day]").addEventListener("click", () => openSessionEditor(key));
     host.querySelectorAll(".calendar-session-delete").forEach(btn => {
-      btn.addEventListener("click", () => deleteSession(btn.dataset.sessionDate));
+      btn.addEventListener("click", () => deleteSession(btn.dataset.sessionId));
     });
     host.querySelectorAll(".calendar-session-edit").forEach(btn => {
-      btn.addEventListener("click", () => editSessionInEditor(btn.dataset.editDate));
+      btn.addEventListener("click", () => editSessionInEditor(btn.dataset.editId));
     });
   }
 
   // Löscht genau eine Session anhand ihres ISO-Datums (eindeutig, ms-genau)
   // nach kurzer Bestätigung. Danach Kalender neu rendern — fällt der Tag dabei
   // leer, räumt renderCalendarDetail die Detailansicht selbst auf.
-  async function deleteSession(dateISO) {
+  async function deleteSession(sessionId) {
     const ok = await confirmSheet({
       title: "Training löschen?",
       message: "Dieser Trainingseintrag wird unwiderruflich entfernt.",
@@ -1834,7 +2088,7 @@
       danger: true
     });
     if (!ok) return;
-    const history = loadHistory().filter(s => s.date !== dateISO);
+    const history = loadHistory().filter(s => s.id !== sessionId);
     saveHistory(history);
     rebuildLastWeights(); // Carry-Forward-Cache an den neuen Stand anpassen
     renderCalendar();
@@ -1850,36 +2104,39 @@
   // lastWeights aus der (chronologisch sortierten) History neu aufbauen —
   // gleiche Regel wie finishWorkout: markierte Tage zählen nicht, pro Übung
   // gewinnt der jüngste gültige Wert (repValueForStore).
+  // Übungen, die im Verlauf gar nicht (mehr) vorkommen — z. B. aus früher
+  // gekappten Einträgen —, behalten ihren bisherigen Wert statt zu verschwinden.
   function rebuildLastWeights() {
     const lw = {};
+    const inHistory = new Set();
     const hist = loadHistory().slice().sort((a, b) => new Date(a.date) - new Date(b.date));
     for (const session of hist) {
+      for (const ex of session.exercises) inHistory.add(ex.id);
       if (Array.isArray(session.flags) && session.flags.length) continue;
       for (const ex of session.exercises) {
         const rep = repValueForStore(ex); // arbeitet auf der gespeicherten {id,sets}-Form
         if (rep != null) lw[ex.id] = rep;
       }
     }
+    const old = loadLastWeights();
+    for (const id of Object.keys(old)) if (!inHistory.has(id)) lw[id] = old[id];
     saveLastWeights(lw);
   }
 
-  // History chronologisch (aufsteigend) sichern + auf 100 kappen (älteste raus).
-  // Hält die Annahme „neueste am Ende" für getLastSessionForDay/Recap intakt.
+  // History chronologisch (aufsteigend) sichern. Hält die Annahme „neueste am
+  // Ende" für getLastSessionForDay/Recap intakt. Bewusst KEINE Obergrenze mehr
+  // (früher 100 → ältere Trainings gingen still verloren).
   function saveHistorySorted(history) {
     history.sort((a, b) => new Date(a.date) - new Date(b.date));
-    while (history.length > 100) history.shift();
     saveHistory(history);
   }
 
   // YYYY-MM-DD → eindeutiger ISO-Timestamp am selben (lokalen) Kalendertag.
   // Mittag + Sekunden-Bump, falls an dem Tag schon Sessions liegen, damit `date`
   // eindeutig bleibt (deleteSession/Ersetzen arbeiten per date).
-  function uniqueISOForDay(ymd, excludeISO) {
+  function uniqueISOForDay(ymd, excludeId) {
     const [y, m, d] = ymd.split("-").map(Number);
-    const taken = new Set(loadHistory().filter(s => s.date !== excludeISO).map(s => s.date));
-    let sec = 0, iso;
-    do { iso = new Date(y, m - 1, d, 12, 0, sec, 0).toISOString(); sec++; } while (taken.has(iso));
-    return iso;
+    return uniqueISO(new Date(y, m - 1, d, 12, 0, 0, 0), loadHistory(), excludeId);
   }
 
   function emptyEditorSet(ex) {
@@ -1895,7 +2152,11 @@
       { sets: Math.max(1, stored.sets.length), repsLow: 10, repsHigh: 12, rest: state.settings.defaultRest },
       null, {});
     ex.split = !!(meta.unilateral && stored.sets.some(s => s && s.split));
-    ex.sets = stored.sets.map(s => ex.metric === "duration"
+    // Nur tatsächlich abgehakte Sätze übernehmen: nicht abgehakte (vorbelegte)
+    // Sätze würden sonst beim Speichern als „erledigt" gezählt.
+    const doneSets = stored.sets.filter(s => s && s.done);
+    if (!doneSets.length) { ex.sets = [emptyEditorSet(ex)]; return ex; }
+    ex.sets = doneSets.map(s => ex.metric === "duration"
       ? { duration: s.duration ?? "", done: true }
       : {
           weight:  s.weight  ?? "", reps:  s.reps  ?? "",
@@ -1909,19 +2170,29 @@
   // `ymd` ist ein lokaler "YYYY-MM-DD"-String (oder leer → heute). Bewusst kein
   // ISO-Umweg, damit der Kalendertag nicht über Zeitzonen kippt.
   function openSessionEditor(ymd) {
-    editorSession = { editingDate: null, day: Object.keys(PLAN)[0], dateInput: ymd || ymdKey(new Date()), exercises: [] };
+    editorSession = {
+      editingId: null, day: Object.keys(PLAN)[0], dateInput: ymd || ymdKey(new Date()),
+      flags: [], warmup: { mode: "mobility" }, extra: {}, exercises: []
+    };
     renderSessionEditor();
     showView("sessionEditor");
   }
 
-  function editSessionInEditor(origISO) {
-    const session = loadHistory().find(s => s.date === origISO);
+  function editSessionInEditor(sessionId) {
+    const session = loadHistory().find(s => s.id === sessionId);
     if (!session) return;
+    // Alles, was der Editor nicht selbst bearbeitet (Warm-up, Start-/Endzeit,
+    // künftige Felder), wird 1:1 durchgereicht — nichts geht beim Speichern verloren.
+    const { id, date, day, flags, warmup, exercises, ...extra } = session;
     editorSession = {
-      editingDate: origISO,
-      day: PLAN[session.day] ? session.day : Object.keys(PLAN)[0],
-      dateInput: ymdKey(new Date(session.date)),
-      exercises: session.exercises.map(editorExerciseFromStored)
+      editingId: id,
+      origDate: date,
+      day: PLAN[day] ? day : Object.keys(PLAN)[0],
+      dateInput: ymdKey(new Date(date)),
+      flags: Array.isArray(flags) ? flags.slice() : [],
+      warmup: warmup || { mode: "mobility" },
+      extra,
+      exercises: exercises.map(editorExerciseFromStored)
     };
     renderSessionEditor();
     showView("sessionEditor");
@@ -1970,7 +2241,7 @@
   function renderSessionEditor() {
     const host = $("#editor-body");
     if (!host || !editorSession) return;
-    $("#editor-title").textContent = editorSession.editingDate ? "Training bearbeiten" : "Training eintragen";
+    $("#editor-title").textContent = editorSession.editingId ? "Training bearbeiten" : "Training eintragen";
 
     const planChips = Object.keys(PLAN).map(k =>
       `<button class="editor-plan-chip${k === editorSession.day ? " on" : ""}" data-plan="${k}">${escapeHtml(PLAN[k].title)}</button>`
@@ -2000,14 +2271,23 @@
       </div>
       <p class="section-label">Plan</p>
       <div class="editor-plans">${planChips}</div>
+      <p class="section-label">Marker</p>
+      <div class="editor-plans">${FLAG_DEFS.map(d =>
+        `<button class="editor-plan-chip${editorSession.flags.includes(d.key) ? " on" : ""}" data-flag="${d.key}" aria-pressed="${editorSession.flags.includes(d.key)}">${escapeHtml(d.label)}</button>`
+      ).join("")}</div>
       <p class="section-label">Übungen</p>
       <div class="editor-ex-list">${exHTML || `<p class="editor-empty">Noch keine Übung — füge unten eine hinzu.</p>`}</div>
       <button class="add-ex-btn" id="editor-add-ex">${ICONS.plus} Übung hinzufügen</button>
       <button class="finish-btn" id="editor-save">Speichern</button>`;
 
     $("#editor-date").addEventListener("change", (e) => { editorSession.dateInput = e.target.value; });
-    host.querySelectorAll(".editor-plan-chip").forEach(b => b.addEventListener("click", () => {
+    host.querySelectorAll(".editor-plan-chip[data-plan]").forEach(b => b.addEventListener("click", () => {
       editorSession.day = b.dataset.plan; renderSessionEditor();
+    }));
+    host.querySelectorAll(".editor-plan-chip[data-flag]").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.flag, f = editorSession.flags;
+      editorSession.flags = f.includes(k) ? f.filter(x => x !== k) : [...f, k];
+      renderSessionEditor();
     }));
     host.querySelectorAll(".editor-field input").forEach(inp => {
       inp.addEventListener("input", (e) => {
@@ -2079,12 +2359,18 @@
     if (problems.length) { await infoSheet({ title: "Bitte prüfen", message: problems.slice(0, 6).join("\n") }); return; }
     if (!exercisesOut.length) { await infoSheet({ title: "Nichts einzutragen", message: "Füge mindestens eine Übung mit einem gültigen Satz hinzu." }); return; }
 
-    const iso = uniqueISOForDay(editorSession.dateInput, editorSession.editingDate);
+    // Tag unverändert → Uhrzeit des Originals behalten; sonst Mittag des neuen Tages.
+    const orig = editorSession.origDate ? new Date(editorSession.origDate) : null;
+    const iso = (orig && ymdKey(orig) === editorSession.dateInput)
+      ? uniqueISO(orig, loadHistory(), editorSession.editingId)
+      : uniqueISOForDay(editorSession.dateInput, editorSession.editingId);
     const session = {
+      ...editorSession.extra,
+      id: editorSession.editingId || newSessionId(),
       day: editorSession.day,
       date: iso,
-      warmup: { mode: "mobility" },
-      flags: [],
+      warmup: editorSession.warmup,
+      flags: FLAG_DEFS.map(d => d.key).filter(k => editorSession.flags.includes(k)),
       exercises: exercisesOut.map(({ ex, sets }) => ({
         id: ex.id,
         sets: sets.map(s => serializeSet(s, ex)) // exakt das Live-Format
@@ -2092,7 +2378,7 @@
     };
 
     let history = loadHistory();
-    if (editorSession.editingDate) history = history.filter(s => s.date !== editorSession.editingDate);
+    if (editorSession.editingId) history = history.filter(s => s.id !== editorSession.editingId);
     history.push(session);
     saveHistorySorted(history);   // chronologisch einsortieren
     rebuildLastWeights();         // Carry-Forward-Cache neu berechnen
@@ -2360,7 +2646,7 @@
   // ─── Daten Export / Import ───────────────────────────
   function exportData() {
     return JSON.stringify({
-      version: 1,
+      version: SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       settings: state.settings,
       history: loadHistory(),
@@ -2387,16 +2673,21 @@
     let data;
     try { data = JSON.parse(text); }
     catch { throw new Error("Ungültiges Format — kein gültiges JSON."); }
-    // Akzeptiere sowohl version (neu) als auch schemaVersion (alt) = 1.
+    // Akzeptiert v1 (alt, auch als schemaVersion) und v2. Ältere Exporte
+    // laufen durch dieselbe Migration (IDs ergänzen) wie gespeicherte Daten.
     const v = data?.version ?? data?.schemaVersion;
-    if (!data || typeof data !== "object" || v !== 1) {
+    if (!data || typeof data !== "object" || !(v >= 1 && v <= SCHEMA_VERSION)) {
       throw new Error("Unbekanntes Schema oder veraltete Version.");
     }
     if (data.settings && typeof data.settings === "object") {
       state.settings = { ...state.settings, ...data.settings };
       saveSettings();
     }
-    if (Array.isArray(data.history)) saveHistory(data.history);
+    if (Array.isArray(data.history)) {
+      const h = data.history.filter(x => x && typeof x === "object" && Array.isArray(x.exercises));
+      ensureSessionIds(h);
+      saveHistorySorted(h);
+    }
     if (data.lastWeights && typeof data.lastWeights === "object") saveLastWeights(data.lastWeights);
   }
 
@@ -2434,47 +2725,28 @@
 
   // ─── Event-Listener ──────────────────────────────────
   function setupEvents() {
-    $("#back-home").addEventListener("click", async () => {
-      const ok = await confirmSheet({
-        title: "Training abbrechen?",
-        message: "Der Fortschritt der laufenden Session wird nicht gespeichert.",
-        confirmLabel: "Abbrechen",
-        cancelLabel: "Weiter trainieren",
-        danger: true
-      });
-      if (ok) {
-        stopTimer();
-        state.workout = null;
-        clearActiveSession(); // abgebrochene Einheit verwerfen
-        showView("home");
-      }
+    // Zurück = Training PAUSIEREN (bleibt offen, Home zeigt „Training läuft").
+    // Verwerfen gibt es nur noch bewusst im Beenden-Dialog.
+    $("#back-home").addEventListener("click", () => {
+      stopTimer();
+      renderHome();
+      showView("home");
     });
 
     $("#add-exercise").addEventListener("click", addExerciseToSession);
 
-    $("#finish-workout").addEventListener("click", async () => {
-      const anyDone = state.workout.exercises.some(ex => ex.sets.some(s => s.done));
-      if (!anyDone) {
-        const ok = await confirmSheet({
-          title: "Noch kein Satz abgehakt",
-          message: "Trotzdem beenden?",
-          confirmLabel: "Beenden",
-          cancelLabel: "Zurück"
-        });
-        if (!ok) return;
-      }
-      stopTimer();
-      finishWorkout();
-    });
+    // Beenden: dezenter Kopf-Button (immer sichtbar) + großer Button am Ende.
+    $("#wk-finish").addEventListener("click", () => promptFinish({ reason: "finish" }));
+    $("#finish-workout").addEventListener("click", () => promptFinish({ reason: "finish" }));
 
     $("#open-settings").addEventListener("click", () => {
       renderSettings();
       showView("settings");
     });
 
-    $("#back-from-settings").addEventListener("click", () => {
-      showView(state.workout ? "workout" : "home");
-    });
+    // Einstellungen sind nur von Home aus erreichbar → immer dorthin zurück
+    // (ein pausiertes Training erscheint dort als „Training läuft"-Karte).
+    $("#back-from-settings").addEventListener("click", () => { renderHome(); showView("home"); });
 
     $("#open-calendar").addEventListener("click", () => {
       renderCalendar();
@@ -2535,6 +2807,7 @@
       if (ok) {
         storageRemove("history");
         storageRemove("lastWeights");
+        storageRemove("backup.v1");
         await infoSheet({ title: "Daten gelöscht", message: "Verlauf und Gewichte sind zurückgesetzt." });
         renderHome();
       }
@@ -2628,12 +2901,33 @@
 
   // Unterbrochene Einheit wiederherstellen (Reload/Crash mitten im Training).
   // Plan bleibt unberührt — das ist die persistierte Durchführung von vorhin.
+  // Liegt die letzte Aktivität an einem früheren Tag, NICHT einfach weiter-
+  // machen: Home zeigen und fragen, ob es für jenen Tag gespeichert werden soll.
   (function restoreActiveSession() {
     const w = loadActiveSession();
     if (!w) return;
     state.workout = w;
     state.currentDay = w.day;
+    if (isStaleWorkout(w)) {
+      renderHome();
+      showView("home");
+      promptFinish({ reason: "stale" });
+      return;
+    }
     renderWorkout();
     showView("workout");
   })();
+
+  // Die PWA bleibt auf dem Handy oft tagelang im Hintergrund offen. Kommt sie
+  // an einem neuen Tag zurück nach vorn, gilt dieselbe Rückfrage.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    if (state.workout && isStaleWorkout(state.workout)) {
+      renderHome();
+      showView("home");
+      promptFinish({ reason: "stale" });
+    } else if (views.home.classList.contains("active")) {
+      renderHome(); // „seit …"/Datum aktuell halten
+    }
+  });
 })();

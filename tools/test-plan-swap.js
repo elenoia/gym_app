@@ -39,10 +39,13 @@ const URL = "http://127.0.0.1:8765/index.html";
   console.log("new exercises defined:", newOk, "(want true)");
 
   // Back home, into Tag A, swap bankdruecken -> an alternative.
+  // Zurück pausiert nur → leere Einheit über die Home-Karte verwerfen.
   await page.click("#back-home");
-  await page.waitForSelector("#sheet:not(.hidden)").catch(() => {});
-  await page.click("#sheet-confirm").catch(() => {}); // confirm abort of empty session
   await page.waitForSelector("#view-home.active");
+  await page.click("#active-finish");
+  await page.click("#finish-discard");
+  await page.click("#sheet-confirm");
+  await page.waitForSelector("#home-active:empty", { state: "attached" });
 
   await page.click('[data-day="A"]');
   await page.waitForSelector(".ex-card");

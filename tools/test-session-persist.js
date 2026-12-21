@@ -103,6 +103,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); cons
 
     // Beenden → aktive Session wird aufgeräumt.
     await page.click("#finish-workout");
+    await page.click("#finish-save");
     await page.waitForSelector("#view-home.active", { timeout: 5000 });
     const stored = await page.evaluate(() => localStorage.getItem("gym.v1.activeSession"));
     assert(stored === null, "activeSession nach Beenden gelöscht");
@@ -121,11 +122,16 @@ const assert = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); cons
     assert(await page.$('.ex-card.skipped') === null, "neue Einheit ohne übersprungene Übungen");
     assert(await page.$('.ex-added') === null, "neue Einheit ohne 'Zusatz heute'-Badge");
 
-    // Abbrechen → aktive Session wird aufgeräumt.
+    // Zurück pausiert nur (Session bleibt) …
     await page.click("#back-home");
-    await page.waitForSelector("#sheet.visible");
-    await page.click("#sheet-confirm");               // "Abbrechen" bestätigen
     await page.waitForSelector("#view-home.active");
+    assert(await page.evaluate(() => localStorage.getItem("gym.v1.activeSession")) !== null, "Zurück pausiert: activeSession bleibt erhalten");
+    assert(await page.$(".active-card") !== null, "Home zeigt 'Training läuft'-Karte");
+    // … Verwerfen nur bewusst über den Beenden-Dialog.
+    await page.click("#active-finish");
+    await page.click("#finish-discard");
+    await page.click("#sheet-confirm");
+    await page.waitForSelector("#home-active:empty", { state: "attached" });
     const storedAfterAbort = await page.evaluate(() => localStorage.getItem("gym.v1.activeSession"));
     assert(storedAfterAbort === null, "activeSession nach Abbrechen gelöscht");
 

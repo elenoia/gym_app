@@ -73,7 +73,7 @@ const OLD_WEIGHTS = { face_pulls: 10, beinpresse: 80 };
         }
       }
       await page.click("#finish-workout");
-      await page.waitForSelector("#sheet:not(.hidden)", { timeout: 1500 }).then(() => page.click("#sheet-confirm")).catch(() => {});
+      await page.click("#finish-save");
       await page.waitForSelector("#view-home.active");
     }
     await improSession(15, 8);

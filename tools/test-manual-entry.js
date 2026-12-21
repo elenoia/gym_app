@@ -149,7 +149,7 @@ const lastW = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("gym
     }
     // Zieltag selektieren → Detail mit Edit-Button öffnet sich.
     await page.click(`.calendar-day[data-day-key="${targetKey}"]`);
-    await page.locator(`.calendar-session-edit[data-edit-date="${target.date}"]`).click();
+    await page.locator(`.calendar-session-edit[data-edit-id="${target.id}"]`).click();
     await page.waitForSelector("#view-session-editor.active");
     await page.fill('.editor-field input[data-ex="0"][data-set="0"][data-f="weight"]', "105");
     await page.click("#editor-save");

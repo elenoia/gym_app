@@ -53,7 +53,9 @@ const URL = "http://127.0.0.1:8765/index.html";
   await page.waitForTimeout(400);
   const emptyDetail = await page.locator("#cal-detail").innerHTML();
   const markers = await page.locator(".calendar-day.has-workout").count();
-  console.log("detail empty after deleting all:", emptyDetail.trim() === "", "(want true)");
+  // Leerer Tag zeigt jetzt „Kein Training" + Nachtragen-Button statt leerer Fläche.
+  const noSessionsLeft = !emptyDetail.includes("calendar-session-head") && emptyDetail.includes("data-add-day");
+  console.log("detail empty after deleting all:", noSessionsLeft, "(want true)");
   console.log("calendar workout markers left:", markers, "(want 0)");
 
   // Cancel path: re-seed, open, click delete, cancel → stays.
